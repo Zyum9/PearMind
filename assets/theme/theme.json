@@ -1,0 +1,6 @@
+{
+  "_about": "Оформление PearMind. Замените картинки в этой папке, поправьте цвета и перезапустите программу.",
+  "font": "",
+  "images": {"logo": "logo.png", "button": "button.png", "button_accent": "button_accent.png"},
+  "colors": {}
+}

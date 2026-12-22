@@ -1,0 +1,7 @@
+requests>=2.31
+numpy>=1.26
+sounddevice>=0.4.6
+edge-tts>=6.1.9
+mss>=9.0
+Pillow>=10.0
+cryptography>=41
