@@ -1,0 +1,31 @@
+name: story
+on:
+  push:
+    branches: [media]
+    paths: ['story/**', '.github/workflows/story.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: pip install piper-tts pillow numpy
+      - name: Render
+        working-directory: story
+        run: |
+          python -m piper.download_voices ru_RU-dmitri-medium
+          python voiced.py full
+      - name: Commit video
+        run: |
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git add seriya1.mp4
+          git commit -m "Rendered episode 1"
+          git pull --rebase
+          git push
