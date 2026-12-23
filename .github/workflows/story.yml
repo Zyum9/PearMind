@@ -2,10 +2,12 @@ name: story
 on:
   push:
     branches: [media]
-    paths: ['story/**', '.github/workflows/story.yml']
+    paths: ['story/episode.json', 'story/story.py', '.github/workflows/story.yml']
   workflow_dispatch:
 permissions:
   contents: write
+concurrency:
+  group: story
 jobs:
   render:
     runs-on: ubuntu-latest
@@ -20,12 +22,15 @@ jobs:
         working-directory: story
         run: |
           python -m piper.download_voices ru_RU-dmitri-medium
-          python voiced.py full
-      - name: Commit video
+          python story.py full
+      - name: Publish file to the media-out branch (keeps only the latest episode)
+        env:
+          TOKEN: ${{ github.token }}
         run: |
+          n=$(python -c "import json;print(int(json.load(open('story/episode.json'))['number']))")
+          mkdir out && cp story/episode.mp4 "out/ep$n.mp4" && cd out
+          git init -q -b media-out
           git config user.name github-actions
           git config user.email github-actions@users.noreply.github.com
-          git add seriya1.mp4
-          git commit -m "Rendered episode 1"
-          git pull --rebase
-          git push
+          git add . && git commit -qm "Episode $n"
+          git push -f "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY" media-out
