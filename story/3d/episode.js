@@ -44,8 +44,8 @@ export const scenes = {
   // 3. Shadows peel off the ground and walk away
   leave() {
     const s = new THREE.Scene(), cam = E.camera(42), sun = V(.1, .24, -1), cl = sunset(s, sun, { target: V(0, 0, -2) }); street(s); E.rimLight(s, V(-1, 2, 5), '#ffdccb', 2.2);
-    const P = [[HERO, .1, -.6, .55], [FOLK[4], -1.9, -1.6, -1.6], [FOLK[2], 1.75, -1.7, 1.7], [FOLK[0], -.95, -3.6, -.9], [FOLK[1], 1.35, -4.2, 1.1]].map(([o, x, z, to], i) => { const p = new Person(o).noCast().at(x, z, 0); s.add(p); return { p, d: sh(o, x, z, s), i, x, z, to }; });
-    return { scene: s, cam, draw(t, dur, line) { cl.drift(t + 9); for (const { p, d, i, x, z, to } of P) { const a = .25 + i * .1, r = back(seg(t, a, a + .75)) * .98, g = Math.max(0, t - a - .65), w = seg(g, 0, .35); d.p.setPose(mix({ ...pose.idle(t), zL: .5, zR: .5 }, pose.walk(g, 1.7, 1), w)); d.p.position.set(lerp(x, to, ease(g / 2.4)), 0, z + g * 1.75); d.set({ dir: [-.1, 1], len: 1.5, rise: clamp(r, 0, 1), t });
+    const P = [[HERO, .1, -.6, 1.05], [FOLK[4], -1.9, -1.6, -1.5], [FOLK[2], 1.75, -1.7, 2.0], [FOLK[0], -.95, -3.6, -.55], [FOLK[1], 1.35, -4.2, .75]].map(([o, x, z, to], i) => { const p = new Person(o).noCast().at(x, z, 0); s.add(p); return { p, d: sh(o, x, z, s), i, x, z, to }; });
+    return { scene: s, cam, draw(t, dur, line) { cl.drift(t + 9); for (const { p, d, i, x, z, to } of P) { const a = .25 + i * .1, r = back(seg(t, a, a + .75)) * .98, g = Math.max(0, t - a - .65), w = seg(g, 0, .35); d.p.setPose(mix({ ...pose.idle(t), zL: .5, zR: .5 }, pose.walk(g, 1.7, 1), w)); d.p.position.set(lerp(x, to, seg(t, a, a + 1.5)), 0, z + .75 * seg(t, a - .1, a + .5) + g * 1.75); d.set({ dir: [-.1, 1], len: 1.5, rise: clamp(r, 0, 1), t });
         const q = seg(t, a + .6, a + 1.2); p.setPose(mix(add(pose.idle(t, i), { hx: .3 }), add(pose.reach(t), { aL: Math.sin(t * 4 + i) * .12 }), q)); p.setFace(mixMood(mood.shock, mood.sad, seg(t, 1.8, 2.6)), t + i); }
       shot(cam, t, [V(-.5, 1.25, 5.6), V(0, .75, -1)], [V(-.1, 1.0, 4.7), V(0, .95, -1)], t / dur, { hand: .03 }); return { ...DUSK, sun, rays: .5, fogD: .008, focus: 5.4, blur: .5, sat: lerp(1.1, .8, t / dur) }; } };
   },
