@@ -1,8 +1,10 @@
 """Стили интерфейса: палитра, форма кнопок и панелей, шрифты, шапка и «кружок» каждого стиля."""
 import sys
 
-THEME_ORDER = ["jarvis", "green", "win11", "aurora", "terminal", "porcelain", "eclipse", "synthwave", "christmas"]
+THEME_ORDER = ["jarvis", "green", "win11", "aurora", "terminal", "porcelain", "eclipse", "synthwave", "christmas",
+               "khokhloma", "celadon", "malachite", "hearth", "linen"]
 VERSION = "1.0.1"
+DESIGN = "2.0"                           # версия оформления: после обновления один раз показываем коллекцию стилей
 EDITION = {"christmas": "Christmas edition"}
 
 BIRTHDAY = (12, 22)                      # 22 декабря: стиль включается сам
@@ -82,6 +84,31 @@ PALETTES = {
                       DIM="#a3cdaa", TXT="#f7fff7", AMB="#ffd166", RED="#ff8080", GRN="#4ade80", OFF="#45604c",
                       BTN="#2a0505", LOGBG="#0c1f13", USER="#ffd6d6", hud=False, fonts=WIN_FONTS, disp=SERIF_FONTS,
                       shape="round", r=11, head="garland", orb="globe"),
+    # Хохлома: чёрный лак, золото и красная рябина
+    "khokhloma": dict(BG="#160d0a", PANEL="#20130f", PANEL2="#33201a", LINE="#6d4a2a", CY="#e9b04a", CY2="#ff9a80",
+                      DIM="#c9a888", TXT="#fbead0", AMB="#f2cf7c", RED="#ff9a80", GRN="#c3d68a", OFF="#57433a",
+                      BTN="#24130a", LOGBG="#1a0f0c", USER="#f2cf7c", hud=False, fonts=WIN_FONTS, disp=SERIF_FONTS,
+                      shape="round", r=12, head="orchard", orb="pear"),
+    # Селадон: светлый стиль, серо-зелёная глазурь
+    "celadon": dict(BG="#d3dad0", PANEL="#f3f6f0", PANEL2="#e2e9df", LINE="#aebcad", CY="#2f5e50", CY2="#3a6656",
+                    DIM="#4d5f57", TXT="#1f2f2a", AMB="#744600", RED="#96281d", GRN="#23603a", OFF="#a9b5a8",
+                    BTN="#ffffff", LOGBG="#fafcf8", USER="#2a5749", hud=False, fonts=WIN_FONTS, disp=SERIF_FONTS,
+                    shape="round", r=10, head="tiles", orb="rosette"),
+    # Малахит: тёмный камень и медная зелень
+    "malachite": dict(BG="#0d1415", PANEL="#141d1f", PANEL2="#1f2c2e", LINE="#3a5a52", CY="#74d0a2", CY2="#d9b46c",
+                      DIM="#9bb3a9", TXT="#e8f3ec", AMB="#eccb7c", RED="#ff9d8c", GRN="#b7dc8c", OFF="#45565a",
+                      BTN="#08231a", LOGBG="#101819", USER="#a9e4c6", hud=False, fonts=WIN_FONTS, disp=SERIF_FONTS,
+                      shape="round", r=6, head="orchard", orb="pear"),
+    # Очаг: орех под лампой
+    "hearth": dict(BG="#14100d", PANEL="#1c1612", PANEL2="#2e241d", LINE="#5e4632", CY="#f0a868", CY2="#e8c9a0",
+                   DIM="#bda891", TXT="#f6ead8", AMB="#f2cd84", RED="#ff9a86", GRN="#c2d392", OFF="#54473c",
+                   BTN="#28160a", LOGBG="#18120f", USER="#f6d2a8", hud=False, fonts=WIN_FONTS, disp=SERIF_FONTS,
+                   shape="round", r=9, head="corona", orb="eclipse"),
+    # Лён: светлый стиль, небелёная глина
+    "linen": dict(BG="#ece5d8", PANEL="#faf6ee", PANEL2="#f0eadd", LINE="#cbbfa9", CY="#53664a", CY2="#8a4b32",
+                  DIM="#625c4d", TXT="#2c2a22", AMB="#8a4b32", RED="#99261c", GRN="#336339", OFF="#bdb29d",
+                  BTN="#ffffff", LOGBG="#fdfaf4", USER="#4a5c41", hud=False, fonts=WIN_FONTS, disp=SERIF_FONTS,
+                  shape="round", r=5, head="mica", orb="ring"),
     "birthday": dict(BG="#160a22", PANEL="#241233", PANEL2="#361e4c", LINE="#8a6a2c", CY="#ffd54a", CY2="#ff8cbd",
                      DIM="#c4b2d6", TXT="#fff8e7", AMB="#ffb74d", RED="#ff8aa5", GRN="#7fffd4", OFF="#5a486c",
                      BTN="#2b1c00", LOGBG="#1a0d28", USER="#ffe3f0", hud=False, fonts=WIN_FONTS, disp=TECH_FONTS,

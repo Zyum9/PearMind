@@ -1,7 +1,8 @@
 @echo off
 cd /d "%~dp0"
-if not exist ".venv\Scripts\pythonw.exe" (
-  echo Run install.bat first.
+".venv\Scripts\python.exe" -c "" >nul 2>nul
+if errorlevel 1 (
+  echo PearMind is not installed here yet, or its Python was removed. Run install.bat.
   pause
   exit /b 1
 )

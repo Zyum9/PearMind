@@ -25,7 +25,7 @@ from .i18n import T
 from .personas import PERSONAS
 from .themes import THEME_ORDER, palette
 from . import themes as TH
-from . import orbs, skin, sysinfo
+from . import orbs, runtime, skin, sysinfo
 from .voice import LEVEL
 from .voice import VOICES_EN, VOICES_IT, VOICES_RU
 
@@ -1884,7 +1884,7 @@ class App(tk.Tk):
         for pid in self.persona_ids:
             if (PERSONAS[pid].get(lang) or PERSONAS[pid]["en"]) == self.v_persona.get():
                 c["persona"] = pid
-        c["address"] = self.v_addr.get().strip() or "sir"
+        c["address"] = self.v_addr.get().strip()
         c["style"]["humor"] = self.v_humor.get()
         c["style"]["verbosity"] = self.verb_map.get(self.v_verb.get(), "short")
         c["reply_lang"] = self.rl_map.get(self.v_rl.get(), "auto")
@@ -1908,12 +1908,12 @@ class App(tk.Tk):
     def set_autostart(self, on):
         if on:
             AUTOSTART.parent.mkdir(parents=True, exist_ok=True)
-            pyw = Path(sys.executable).with_name("pythonw.exe")
+            target, args, folder = runtime.shortcut(ROOT_DIR)
             if AUTOSTART_OLD.exists():
                 AUTOSTART_OLD.unlink()
             ps = ("$s=(New-Object -ComObject WScript.Shell).CreateShortcut($env:JL);$s.TargetPath=$env:JT;"
-                  "$s.Arguments='-m jarvis';$s.WorkingDirectory=$env:JW;$s.IconLocation=$env:JI;$s.Save()")
-            env = dict(os.environ, JL=str(AUTOSTART), JT=str(pyw), JW=str(ROOT_DIR),
+                  "$s.Arguments=$env:JA;$s.WorkingDirectory=$env:JW;$s.IconLocation=$env:JI;$s.Save()")
+            env = dict(os.environ, JL=str(AUTOSTART), JT=target, JA=args, JW=folder,
                        JI=str(ROOT_DIR / "assets" / "jarvis.ico"))
             subprocess.run(["powershell", "-NoProfile", "-Command", ps], env=env, creationflags=NO_WINDOW)
         else:

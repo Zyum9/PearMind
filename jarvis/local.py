@@ -8,6 +8,9 @@ from pathlib import Path
 
 import requests
 
+from . import providers as P
+from .langs import pick
+
 BASE = "http://127.0.0.1:11434"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
@@ -162,14 +165,25 @@ REQUIREMENTS = {
     "gpt-oss:20b": ("xl", 16, 32), "gemma3:27b": ("xl", 20, 32), "qwen2.5-coder:32b": ("xl", 24, 32),
     "qwen3:32b": ("xl", 24, 32), "llama3.3:70b": ("huge", 16, 64), "llama4:scout": ("huge", 24, 96),
 }
-TIER_NAMES = {
+STR = {
     "weak": {"ru": "слабая", "en": "weak", "it": "debole"},
     "light": {"ru": "лёгкая", "en": "light", "it": "leggera"},
     "medium": {"ru": "средняя", "en": "medium", "it": "media"},
     "strong": {"ru": "сильная", "en": "strong", "it": "forte"},
     "xl": {"ru": "очень сильная", "en": "very strong", "it": "molto forte"},
     "huge": {"ru": "серверная", "en": "server", "it": "server"},
+    "needs": {"ru": "{t} · видеопамять от {v} ГБ · ОЗУ от {r} ГБ", "en": "{t} · GPU {v}+ GB · RAM {r}+ GB", "it": "{t} · GPU {v}+ GB · RAM {r}+ GB"},
+    "no_winget": {"ru": "winget не найден: скачайте установщик на https://ollama.com/download",
+                  "en": "winget was not found: download the installer from https://ollama.com/download",
+                  "it": "winget non trovato: scarica il programma di installazione da https://ollama.com/download"},
+    "frozen": {"ru": "в версии .exe дополнительные пакеты не ставятся, нужна обычная версия с install.bat",
+               "en": "the .exe version cannot install extra packages, use the regular version with install.bat",
+               "it": "la versione .exe non può installare pacchetti aggiuntivi, usa la versione normale con install.bat"},
 }
+
+
+def _tr(key, lang=None):
+    return pick("local." + key, STR[key], lang or P.LANG())
 
 
 def requirements_text(name, lang="ru"):
@@ -177,19 +191,12 @@ def requirements_text(name, lang="ru"):
     req = REQUIREMENTS.get(name)
     if not req:
         return ""
-    tier, vram, ram = req
-    if lang == "en":
-        return f"{TIER_NAMES[tier]['en']} · GPU {vram}+ GB · RAM {ram}+ GB"
-    if lang == "it":
-        return f"{TIER_NAMES[tier]['it']} · GPU {vram}+ GB · RAM {ram}+ GB"
-    return f"{TIER_NAMES[tier]['ru']} · видеопамять от {vram} ГБ · ОЗУ от {ram} ГБ"
+    return _tr("needs", lang).replace("{t}", _tr(req[0], lang)).replace("{v}", str(req[1])).replace("{r}", str(req[2]))
 
 
 def note(name, lang):
-    for n, _r, _g, notes in CATALOG:
-        if n == name:
-            return notes.get(lang) or notes["en"]
-    return ""
+    row = next((c[3] for c in CATALOG if c[0] == name), None)
+    return pick("local.note." + name, row, lang) if row else ""
 
 
 def size_of(name):
@@ -210,14 +217,9 @@ def options(vram_mb, role, have=(), limit=10, lang="ru"):
                             tier=REQUIREMENTS.get(name, ("",))[0], req=requirements_text(name, lang)))
     out.sort(key=lambda o: (not o["rec"], o["gb"]))          # от лёгкой к сильной, рекомендуемая первой
     out = out[:limit]
-    try:
-        from . import providers as P
-        hints = tuple(P._VISION_HINTS)
-    except Exception:
-        hints = ("vl", "vision", "llava")
     for h in have:                                    # уже установленные у пользователя, которых нет в каталоге
         base = h[:-7] if h.endswith(":latest") else h
-        if not any(base == c[0] for c in CATALOG) and (role == "chat" or any(x in base.lower() for x in hints)):
+        if not any(base == c[0] for c in CATALOG) and (role == "chat" or P.is_vision("ollama", base)):
             out.append(dict(name=base, gb=None, fits=True, rec=False, have=True, tier="", req=""))
     return out
 
@@ -236,15 +238,17 @@ def ensure_entry(data, chat, vision):
 def install_ollama(log=None):
     """Устанавливает Ollama через winget. -> (успех, сообщение)."""
     if not shutil.which("winget"):
-        return False, "winget не найден: скачайте установщик на https://ollama.com/download"
+        return False, _tr("no_winget")
     p = subprocess.run(["winget", "install", "-e", "--id", "Ollama.Ollama", "--accept-package-agreements",
-                        "--accept-source-agreements", "--silent"], capture_output=True, text=True,
+                        "--accept-source-agreements", "--silent"], capture_output=True, encoding="utf-8", errors="replace",
                        timeout=1800, creationflags=NO_WINDOW)
     return p.returncode == 0, (p.stdout or p.stderr or "").strip()[-300:]
 
 
 def pip_install(package):
     import sys
-    p = subprocess.run([sys.executable, "-m", "pip", "install", package], capture_output=True, text=True,
+    if getattr(sys, "frozen", False):
+        return False, _tr("frozen")
+    p = subprocess.run([sys.executable, "-m", "pip", "install", package], capture_output=True, encoding="utf-8", errors="replace",
                        timeout=1800, creationflags=NO_WINDOW)
     return p.returncode == 0, (p.stdout or p.stderr or "").strip()[-300:]

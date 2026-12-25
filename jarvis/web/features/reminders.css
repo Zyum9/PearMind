@@ -1,0 +1,24 @@
+/* Напоминания: строка ввода и список по дням. Размеры — от app.css, цвета — только переменные. */
+.rem-new { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 210px) auto; align-items: center; gap: 24px; margin-top: 16px; }
+.rem-said { min-height: 21px; margin-top: 10px; }
+.rem-said[data-k=ok] { color: var(--ink); }
+.rem-said[data-k=bad] { color: var(--danger); }
+.rem-list { margin-top: 30px; }
+.rem h3 { margin: 28px 0 10px; font-weight: 400; color: var(--muted); }
+.rem li { display: grid; grid-template-columns: 104px minmax(0, 1fr) auto; align-items: center; gap: 4px 18px; min-height: 58px; padding: 9px 0; border-top: 1px solid var(--line); }
+.rem li:last-child { border-bottom: 1px solid var(--line); }
+.rem li b { font: var(--h1) 25px/1.2 var(--face-d); font-variation-settings: var(--fvs-d); white-space: nowrap; }
+.rem .due b { color: var(--accent); }
+.rem-t span { display: block; font-size: 17px; line-height: 1.4; overflow-wrap: anywhere; user-select: text; }
+.rem-t span::first-letter { text-transform: uppercase; }
+.rem-t i { display: block; font-style: normal; font-size: 14px; color: var(--muted); }
+.rem-a { display: flex; align-items: center; gap: 4px; opacity: 0; transition: opacity .15s; }
+.rem-a .btn { min-height: 36px; margin-right: 8px; font-size: 14px; }
+.rem li:hover .rem-a, .rem li:focus-within .rem-a, .rem .due .rem-a, .rem-a:has([aria-expanded=true]) { opacity: 1; }
+.rem-foot { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 28px; margin-top: 18px; font-size: 14px; }
+.rem-foot .btn { flex: none; }
+[data-style=terminal] .rem li b { font-size: 17px; }
+[data-style=terminal] .rem-t span { font-size: 14px; }
+@media (hover: none) { .rem-a { opacity: 1; } }
+@media (max-width: 1080px) { .rem-new { grid-template-columns: minmax(0, 1fr) minmax(0, 188px) auto; gap: 18px; } .rem li { grid-template-columns: 92px minmax(0, 1fr) auto; column-gap: 12px; } .rem li b { font-size: 22px; } .rem-foot { flex-wrap: wrap; } }
+@media (max-width: 820px) { .rem-new { grid-template-columns: 1fr auto; } .rem-new .field:first-child { grid-column: 1 / -1; } }

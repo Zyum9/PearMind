@@ -454,6 +454,7 @@ T["ru"].update({
     "theme_green": "Pear (груша)", "theme_aurora": "Полярное сияние", "theme_terminal": "Ретро-терминал",
     "theme_porcelain": "Фарфор (светлый)", "theme_eclipse": "Затмение", "theme_synthwave": "Неоновый закат",
     "theme_christmas": "Новогодний", "theme_birthday": "День рождения",
+    "theme_khokhloma": "Хохлома", "theme_celadon": "Селадон", "theme_malachite": "Малахит", "theme_hearth": "Очаг", "theme_linen": "Лён",
     "orb_globe": "Снежный шар", "orb_aurora": "Сияние", "orb_scope": "Осциллограф", "orb_rosette": "Розетка",
     "orb_eclipse": "Затмение", "orb_sun": "Солнце", "orb_sphere": "Сфера 3D",
     "sys_title": "Компьютер", "tools": "Инструменты", "type_here": "Напишите команду или вопрос…",
@@ -472,6 +473,7 @@ T["en"].update({
     "theme_green": "Pear", "theme_aurora": "Northern lights", "theme_terminal": "Retro terminal",
     "theme_porcelain": "Porcelain (light)", "theme_eclipse": "Eclipse", "theme_synthwave": "Neon sunset",
     "theme_christmas": "Christmas", "theme_birthday": "Birthday",
+    "theme_khokhloma": "Khokhloma", "theme_celadon": "Celadon", "theme_malachite": "Malachite", "theme_hearth": "Hearth", "theme_linen": "Linen",
     "orb_globe": "Snow globe", "orb_aurora": "Aurora", "orb_scope": "Oscilloscope", "orb_rosette": "Rosette",
     "orb_eclipse": "Eclipse", "orb_sun": "Sun", "orb_sphere": "3D sphere",
     "sys_title": "Computer", "tools": "Tools", "type_here": "Type a command or a question…",
@@ -490,6 +492,7 @@ T["it"].update({
     "theme_green": "Pear (pera)", "theme_aurora": "Aurora boreale", "theme_terminal": "Terminale retrò",
     "theme_porcelain": "Porcellana (chiaro)", "theme_eclipse": "Eclissi", "theme_synthwave": "Tramonto al neon",
     "theme_christmas": "Natalizio", "theme_birthday": "Compleanno",
+    "theme_khokhloma": "Khokhloma", "theme_celadon": "Céladon", "theme_malachite": "Malachite", "theme_hearth": "Focolare", "theme_linen": "Lino",
     "orb_globe": "Palla di neve", "orb_aurora": "Aurora", "orb_scope": "Oscilloscopio", "orb_rosette": "Rosone",
     "orb_eclipse": "Eclissi", "orb_sun": "Sole", "orb_sphere": "Sfera 3D",
     "sys_title": "Computer", "tools": "Strumenti", "type_here": "Scrivi un comando o una domanda…",
@@ -504,3 +507,15 @@ T["it"].update({
     "priv_local_ok": "Il registro delle azioni resta su questo PC: commands.log.",
     "priv_local_none": "Per tenere tutto su questo PC attiva «Solo in locale» e «Riconoscimento vocale su questo PC» (scheda Chiavi) e la voce «Windows (offline)» (scheda Voce).",
     "priv_log": "«Ascolta sempre» è disattivato di default. Quando è attivo, ogni frase sentita viene inviata al riconoscimento per trovare la parola di attivazione. Con il riconoscimento su questo PC la voce resta qui."})
+
+# ---------- сообщения ядра для нового окна ----------
+T["ru"].update({"key_dup": "Такой ключ уже есть в списке.", "ollama_silent": "Ollama не отвечает. Перезапустите её и попробуйте снова.",
+                "mic_missing": "Микрофон не найден. Подключите его и проверьте разрешение в параметрах Windows: Конфиденциальность, Микрофон."})
+T["en"].update({"key_dup": "This key is already in the list.", "ollama_silent": "Ollama is not responding. Restart it and try again.",
+                "mic_missing": "No microphone found. Connect one and check the permission in Windows settings: Privacy, Microphone."})
+T["it"].update({"key_dup": "Questa chiave è già nell'elenco.", "ollama_silent": "Ollama non risponde. Riavvialo e riprova.",
+                "mic_missing": "Microfono non trovato. Collegalo e controlla il permesso nelle impostazioni di Windows: Privacy, Microfono."})
+
+T["ru"]["ask_long"] = "Текст слишком длинный: не больше {n} знаков за раз."
+T["en"]["ask_long"] = "The text is too long: up to {n} characters at a time."
+T["it"]["ask_long"] = "Il testo è troppo lungo: al massimo {n} caratteri per volta."

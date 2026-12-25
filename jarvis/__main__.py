@@ -30,6 +30,15 @@ def main():
         from .check import run
         run()
         return
+    if "--classic" not in sys.argv:
+        want = next((k for k in ("webview", "app", "browser") if "--" + k in sys.argv), "")
+        try:
+            from .webui import main as window
+            if window(want):
+                return
+        except Exception:                   # новое окно не запустилось: программа всё равно должна работать
+            traceback.print_exc()
+        print("открываю классический интерфейс", file=sys.stderr)
     try:
         from .gui import App
         App().mainloop()

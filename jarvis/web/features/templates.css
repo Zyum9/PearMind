@@ -1,0 +1,29 @@
+/* Шаблоны: список строк, как оглавление; в окне — крупный текст просьбы, в котором заполняются пропуски */
+.tp-top { margin-top: 28px; }
+.sheet:has(.tp-new) { position: relative; }
+.tp-new { position: absolute; right: 0; top: 36px; }          /* напротив заголовка страницы */
+.tp-part { margin-top: 44px; }
+.tp-list { margin-top: 12px; }
+.tp-list li { display: flex; align-items: center; gap: 12px; border-top: 1px solid var(--line); }
+.tp-list li:last-child { border-bottom: 1px solid var(--line); }
+.tp-o { flex: 1; min-width: 0; padding: 13px 0 14px; }
+.tp-o b { display: block; font-size: 19px; line-height: 1.35; font-weight: 400; overflow-wrap: anywhere; transition: color .15s; }
+.tp-o span { display: block; margin-top: 2px; color: var(--muted); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tp-o:hover b { color: var(--accent); }
+.tp-o:focus-visible { outline-offset: -2px; }
+.tp-a { display: flex; flex: none; color: var(--muted); }
+
+.tp-dlg { width: min(620px, calc((100vw - 48px) / var(--z))); }
+.tp-dlg .f > .fine { margin: 8px 0 0; }
+.tp-view { margin: 0 0 24px; font-size: 19px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; text-wrap: pretty; }
+.tp-view i { font-style: normal; color: var(--muted); border-bottom: 1px dashed var(--edge); }
+.tp-view b { font-weight: 400; color: var(--accent); }
+.tp-dlg .dlg-act { flex-wrap: wrap; gap: 8px 28px; }
+.tp-dlg .dlg-act .tp-mine { margin-right: auto; }
+.tp-name { height: 48px; font: min(var(--h1), 480) 25px/1.3 var(--face-d); font-variation-settings: var(--fvs-d); }
+.tp-dlg .err:empty { display: none; }
+.hello .tp-all { margin: 14px 0 0; }
+[data-style=terminal] .tp-o b, [data-style=terminal] .tp-view { font-size: 15px; }
+[data-style=terminal] .tp-name { font-size: 17px; }
+[data-style=win11] .tp-name { padding: 0 12px; }
+@media (max-width: 480px) { .tp-new { position: static; margin-top: 10px; } }

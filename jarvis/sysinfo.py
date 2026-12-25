@@ -67,25 +67,30 @@ def make_dpi_aware():
             pass
 
 
+def tint_hwnd(hwnd, bg, fg, dark):
+    """Красит заголовок окна по его номеру (Windows 11; в Windows 10 — только тёмный/светлый)."""
+    dwm = ctypes.windll.dwmapi
+    dwm.DwmSetWindowAttribute.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_void_p, ctypes.c_uint]
+
+    def put(attr, value):
+        v = ctypes.c_int(value)
+        dwm.DwmSetWindowAttribute(hwnd, attr, ctypes.byref(v), ctypes.sizeof(v))
+
+    def ref(h):                                       # #rrggbb -> COLORREF (0x00bbggrr)
+        return int(h[5:7] + h[3:5] + h[1:3], 16)
+    put(20, 1 if dark else 0)                         # DWMWA_USE_IMMERSIVE_DARK_MODE
+    put(35, ref(bg))                                  # DWMWA_CAPTION_COLOR
+    put(36, ref(fg))                                  # DWMWA_TEXT_COLOR
+
+
 def tint_titlebar(widget, bg, fg, dark):
-    """Красит заголовок окна в цвет стиля (Windows 11; в Windows 10 — только тёмный/светлый)."""
+    """Красит заголовок окна Tk в цвет стиля."""
     if os.name != "nt":
         return
     try:
         widget.update_idletasks()
-        user32, dwm = ctypes.windll.user32, ctypes.windll.dwmapi
+        user32 = ctypes.windll.user32
         user32.GetParent.argtypes, user32.GetParent.restype = [ctypes.c_void_p], ctypes.c_void_p
-        dwm.DwmSetWindowAttribute.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_void_p, ctypes.c_uint]
-        hwnd = user32.GetParent(widget.winfo_id()) or widget.winfo_id()
-
-        def put(attr, value):
-            v = ctypes.c_int(value)
-            dwm.DwmSetWindowAttribute(hwnd, attr, ctypes.byref(v), ctypes.sizeof(v))
-
-        def ref(h):                                   # #rrggbb -> COLORREF (0x00bbggrr)
-            return int(h[5:7] + h[3:5] + h[1:3], 16)
-        put(20, 1 if dark else 0)                     # DWMWA_USE_IMMERSIVE_DARK_MODE
-        put(35, ref(bg))                              # DWMWA_CAPTION_COLOR
-        put(36, ref(fg))                              # DWMWA_TEXT_COLOR
+        tint_hwnd(user32.GetParent(widget.winfo_id()) or widget.winfo_id(), bg, fg, dark)
     except Exception:
         pass

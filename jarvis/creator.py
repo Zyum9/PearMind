@@ -173,7 +173,7 @@ def run_montage(plan, inputs_dir, out_path, ffmpeg=None, timeout=600):
     if not exe:
         raise RuntimeError("ffmpeg не найден: установите его и добавьте в PATH")
     args = montage_command(plan, inputs_dir, out_path, exe)
-    p = subprocess.run(args, capture_output=True, text=True, timeout=timeout, creationflags=NO_WINDOW)
+    p = subprocess.run(args, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout, creationflags=NO_WINDOW)
     if p.returncode != 0:
         raise RuntimeError("ffmpeg завершился с ошибкой: " + p.stderr[-400:])
     return str(out_path)

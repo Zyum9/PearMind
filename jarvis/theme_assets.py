@@ -23,7 +23,7 @@ _cache = {}
 def manifest(theme_dir=THEME_DIR):
     """Читает theme.json. Ошибка в файле — пустой набор, программа работает со встроенным видом."""
     try:
-        data = json.loads((Path(theme_dir) / "theme.json").read_text(encoding="utf-8"))
+        data = json.loads((Path(theme_dir) / "theme.json").read_text(encoding="utf-8-sig"))
         return data if isinstance(data, dict) else {}
     except (OSError, ValueError):
         return {}

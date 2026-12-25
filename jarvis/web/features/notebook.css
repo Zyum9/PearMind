@@ -1,0 +1,34 @@
+/* Лист: линейка одна на всё, каждая строка текста стоит на своей линии */
+.nb { --step: 40px; position: relative; }
+.nb-lists { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 2px 20px; margin-top: 14px; }
+.nb-lists .choice { display: contents; }
+.nb-lists .choice button { max-width: 100%; overflow-wrap: anywhere; }
+.nb-lists .nb-add { min-height: 34px; gap: 6px; color: var(--muted); }
+.nb-paper { margin-top: 14px; border-top: 1px solid var(--line); background: repeating-linear-gradient(transparent 0 calc(var(--step) - 1px), var(--line) calc(var(--step) - 1px) var(--step)); cursor: text; font-size: 18px; line-height: var(--step); }
+.nb-row { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: start; }
+.nb-new { grid-template-columns: 34px minmax(0, 1fr); }
+.nb-tick { position: relative; display: grid; place-items: center; width: 34px; height: var(--step); justify-content: start; color: transparent; }
+.nb-tick::before { content: ""; position: absolute; left: 0; top: calc(var(--step) / 2 - 9px); width: 18px; height: 18px; border: 1.5px solid var(--edge); border-radius: 4px; transition: border-color .15s; }
+.nb-tick:hover::before { border-color: var(--ink); }
+.nb-tick .i { margin-left: 2px; }
+.done .nb-tick { color: var(--accent); }
+.nb-tick:focus-visible, .nb-word:focus-visible { outline-offset: -3px; }
+.nb-word { display: block; min-width: 0; min-height: var(--step); cursor: text; user-select: text; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* фон строчного элемента идёт по всем его строкам подряд, поэтому росчерк один, даже если текст длинный */
+.nb-word span { background: linear-gradient(var(--accent) 0 0) 0 58% / 0 1.5px no-repeat; transition: background-size .25s var(--ease), color .25s; }
+.done .nb-word span { background-size: 100% 1.5px; color: var(--muted); }
+.nb-in { display: block; width: 100%; height: var(--step); min-height: var(--step); padding: 0; border: 0; border-radius: 0; background: none; resize: none; overflow: hidden; line-height: var(--step); overflow-wrap: anywhere; caret-color: var(--accent); }
+.nb-in:focus, .nb-in:focus-visible { outline: none; box-shadow: inset 0 -1px 0 var(--accent); border-radius: 0; }
+.nb-blank { height: calc(var(--step) * var(--n, 1)); }
+.nb-acts { display: flex; align-items: center; height: var(--step); margin-left: 8px; opacity: 0; transition: opacity .15s; }
+.nb-acts .ibtn { width: 32px; height: 32px; }
+.nb-row:hover .nb-acts, .nb-row:focus-within .nb-acts { opacity: 1; }
+@media (hover: none) { .nb-acts { opacity: 1; } }
+.nb-foot { margin: 18px 0 8px; }
+.nb-foot:not(:has(.btn:not([hidden]))) { display: none; }
+.nb-foot + .fine { margin-top: 12px; }
+.nb-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+[data-style=terminal] .nb { --step: 34px; } [data-style=terminal] .nb-paper { font-size: 15px; }
+[data-style=win11] .nb-paper { font-size: 16px; }
+[data-style=jarvis] .nb-tick::before { border-radius: 2px; } [data-style=terminal] .nb-tick::before { border-radius: 0; }
+@media (prefers-reduced-motion: reduce) { .nb-word span { transition: none; } }

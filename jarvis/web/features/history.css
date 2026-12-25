@@ -1,0 +1,34 @@
+/* История: дневник. Дата крупно, время на поле слева, записи разделены волосными линиями. */
+.hist { margin-top: 26px; }
+.hist > div > .lead { margin-top: -8px; font-size: 17px; }
+.hist-choose { margin-top: 30px; }
+.hist-q { height: 54px; font-size: 25px; font-weight: min(var(--h1), 480); font-family: var(--face-d); font-variation-settings: var(--fvs-d); text-overflow: ellipsis; user-select: text; }
+.hist-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 28px; margin-top: 18px; }
+.hist .lead + .hist-bar { margin-top: 26px; }
+.hist-acts { display: flex; flex-wrap: wrap; gap: 0 26px; }
+.hist-n { margin-top: 22px; }
+.hist-n:empty { display: none; }
+.hist-n.none { margin-top: 34px; font-size: 17px; }
+.hist-list section { margin-top: 44px; }
+.hist-n:not(:empty) + .hist-list section:first-child { margin-top: 24px; }
+.hist-d { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; padding-bottom: 14px; }
+.hist-d h2 { font-size: 36px; line-height: 1.1; font-weight: var(--h1); letter-spacing: -.012em; }
+.hist-d span { color: var(--muted); }
+.hist-d span::first-letter { text-transform: uppercase; }
+.hist ol { margin: 0; padding: 0; list-style: none; }
+.hist li { display: grid; grid-template-columns: 62px minmax(0, 1fr) auto; column-gap: 8px; padding: 17px 0 20px; border-top: 1px solid var(--line); }
+.hist section:last-child li:last-child { border-bottom: 1px solid var(--line); }
+.hist time { color: var(--muted); font-size: 13px; line-height: 27px; white-space: nowrap; }
+.hist-t { user-select: text; overflow-wrap: anywhere; }
+.hist-t h3 { font-size: 19px; line-height: 27px; font-weight: 500; white-space: pre-wrap; }
+.hist-a { color: var(--muted); font-size: 16px; line-height: 1.55; white-space: pre-wrap; text-wrap: pretty; }
+.hist-t h3 + .hist-a { margin-top: 5px; }
+.hist-a:focus { outline: none; }
+.hist mark { background: none; color: var(--ink); text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 4px; text-decoration-skip-ink: none; }
+.hist-e { display: flex; margin-right: -10px; height: 27px; align-items: center; opacity: 0; transition: opacity .15s; }
+.hist li:hover .hist-e, .hist li:focus-within .hist-e { opacity: 1; }
+@media (hover: none) { .hist-e { opacity: 1; } }
+.hist-more { padding-top: 14px; }
+@media (max-width: 1080px) { .hist-d h2 { font-size: 31px; } .hist li { grid-template-columns: 54px minmax(0, 1fr) auto; } }
+[data-style=terminal] .hist-d h2 { font-size: 23px; } [data-style=terminal] .hist-q { font-size: 19px; } [data-style=terminal] .hist-t h3, [data-style=terminal] .hist-a { font-size: 14px; } [data-style=terminal] .hist > div > .lead { font-size: 15px; }
+[data-style=win11] .hist-d h2 { font-size: 28px; } [data-style=win11] .hist-q { height: 46px; font-size: 19px; } [data-style=win11] .hist-t h3 { font-size: 16px; } [data-style=win11] .hist-a { font-size: 15px; } [data-style=win11] .hist > div > .lead { font-size: 15px; }

@@ -1,0 +1,30 @@
+/* Сводка дня: крупная фраза, одна линия, три строки. */
+.briefing { margin-top: 26px; }
+.bf-say p { font-size: 32px; line-height: 1.24; font-weight: var(--h1); font-family: var(--face-d); font-variation-settings: var(--fvs-d); letter-spacing: -.008em; text-wrap: pretty; user-select: text; }
+.bf-say p + p { color: var(--muted); }
+.bf-note { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 24px; margin-top: 14px; }
+.bf-note .sub { margin: 0; }
+.bf-box { margin-top: 22px; }
+.bf-line { display: block; width: 100%; overflow: visible; }
+.bf-line[hidden] { display: none; }
+.bf-line line, .bf-line polyline { fill: none; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+.bf-base { stroke: var(--line); stroke-width: 1 !important; }
+.bf-past { stroke: var(--edge); } .bf-next { stroke: var(--ink); }
+.bf-wet, .bf-start { stroke: var(--accent); } .bf-wet { stroke-width: 3 !important; stroke-linecap: butt !important; } .bf-start { stroke-width: 1 !important; }
+.bf-dot { fill: var(--accent); }
+.bf-t { fill: var(--muted); font-size: 14px; } .bf-now { fill: var(--ink); }
+.bf-days { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; margin-top: 20px; }
+.bf-days li { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; column-gap: 36px; align-items: baseline; padding: 11px 0; border-top: 1px solid var(--line); }
+.bf-days li:last-child { border-bottom: 1px solid var(--line); }
+.bf-days span + span { color: var(--muted); }
+.bf-days b { font-weight: 400; text-align: right; white-space: nowrap; }
+.bf-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 24px; margin-top: 14px; }
+.bf-find { display: flex; align-items: center; gap: 18px; }
+.bf-find + .fine { min-height: 21px; margin-top: 10px; }
+.bf-found { margin-bottom: 14px; }
+.bf-found button { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; width: 100%; padding: 9px 0; border-top: 1px solid var(--line); }
+.bf-found b { font-weight: 400; font-size: 17px; } .bf-found span { color: var(--muted); font-size: 14px; }
+.bf-found button:hover b { color: var(--accent); }
+.bf-found button:focus-visible { outline-offset: -2px; }
+.bf-geo { margin-top: 18px; }
+@media (max-width: 1080px), (max-height: 740px) { .bf-say p { font-size: 27px; } }

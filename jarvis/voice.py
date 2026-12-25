@@ -1,6 +1,7 @@
 """Голос: запись с микрофона (sounddevice) и озвучка (edge-tts / SAPI Windows)."""
 import asyncio
 import collections
+import inspect
 import io
 import os
 import queue
@@ -9,44 +10,63 @@ import subprocess
 import tempfile
 import threading
 import time
+import unicodedata
 import wave
+from pathlib import Path
+
+from . import langs
 
 RATE = 16000
-VOICES_RU = ["ru-RU-DmitryNeural", "ru-RU-SvetlanaNeural"]
-VOICES_IT = ["it-IT-DiegoNeural", "it-IT-IsabellaNeural", "it-IT-ElsaNeural"]
-VOICES_EN = ["en-GB-RyanNeural", "en-GB-ThomasNeural", "en-GB-SoniaNeural",
-             "en-US-GuyNeural", "en-US-AndrewNeural", "en-US-AriaNeural"]
+VOICES_RU, VOICES_IT, VOICES_EN = (list(langs.LANGUAGES[c]["voices"]) for c in ("ru", "it", "en"))
+STR = {
+    "edge_down": {"ru": "Голос Edge недоступен (сеть/сервис) — говорю офлайн-голосом Windows. Проверю позже.",
+                  "en": "Edge voice unavailable (network/service) - using the offline Windows voice. Will retry later.",
+                  "it": "Voce Edge non disponibile (rete/servizio): uso la voce offline di Windows. Riproverò più tardi."},
+    "no_offline": {"ru": "В Windows нет офлайн-голоса для этого языка ({lang}), поэтому ответ виден только в чате. "
+                         "Добавить голос: Параметры, Время и язык, Речь.",
+                   "en": "Windows has no offline voice for this language ({lang}), so the reply is only in the chat. "
+                         "To add one: Settings, Time & language, Speech.",
+                   "it": "Windows non ha una voce offline per questa lingua ({lang}), quindi la risposta è solo nella chat. "
+                         "Per aggiungerla: Impostazioni, Data/ora e lingua, Riconoscimento vocale."},
+    "no_sound": {"ru": "микрофон перестал передавать звук, проверьте подключение",
+                 "en": "the microphone stopped sending sound, check that it is connected",
+                 "it": "il microfono non invia più audio, controlla che sia collegato"},
+}
+_cfg = None         # настройки последнего Speaker: язык сообщений для функций записи, у которых своих настроек нет
+
+
+def tr(key, **kw):
+    text = langs.pick("voice." + key, STR[key], (_cfg.data if _cfg else {}).get("ui_lang", "ru"))
+    for k, v in kw.items():
+        text = text.replace("{" + k + "}", str(v))
+    return text
+
 
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+NO_VOICE = 3        # код выхода SAPI_SCRIPT: голоса этого языка в Windows нет
+# сначала голос нужной страны, потом любой того же языка; кантонский (zh-HK) вместо китайского не годится
 SAPI_SCRIPT = r"""
+$ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Speech
 $s = New-Object System.Speech.Synthesis.SpeechSynthesizer
-$lang = $env:JARVIS_LANG
-$v = $s.GetInstalledVoices() | Where-Object { $_.Enabled -and $_.VoiceInfo.Culture.Name -like "$lang*" } | Select-Object -First 1
-if ($v) { $s.SelectVoice($v.VoiceInfo.Name) }
+$v = $s.GetInstalledVoices() | Where-Object { $_.Enabled -and $_.VoiceInfo.Culture.Name -like "$($env:JARVIS_LANG)*" -and $_.VoiceInfo.Culture.Name -ne 'zh-HK' } |
+  Sort-Object { $_.VoiceInfo.Culture.Name -ne $env:JARVIS_LOCALE } | Select-Object -First 1
+if (-not $v) { exit 3 }
+$s.SelectVoice($v.VoiceInfo.Name)
 $s.Rate = [int]$env:JARVIS_RATE
 $s.Volume = [int]$env:JARVIS_VOL
 $s.Speak($env:JARVIS_TEXT)
 """
-HALLUCINATIONS = ("субтитры", "продолжение следует", "подписывайтесь", "dimatorzok",
-                  "thanks for watching", "thank you for watching", "спасибо за просмотр")
 
 
-_IT_WORDS = {"il", "lo", "gli", "che", "non", "per", "con", "sono", "come", "grazie", "signore", "prego", "ciao", "fatto",
-             "aperto", "della", "delle", "dei", "nel", "nella", "questo", "questa", "più", "anche", "perché", "cosa", "sì"}
+def detect_language(text, prefer="en"):
+    """Язык готового ответа; prefer — код или несколько по важности, если сам текст ничего не говорит."""
+    return langs.detect(text, prefer)
 
 
-def looks_italian(text):
-    low = text.lower()
-    if re.search(r"[àèéìòù]", low):
-        return True
-    return sum(1 for w in re.findall(r"[a-zàèéìòù]+", low) if w in _IT_WORDS) >= 2
-
-
-def is_cyrillic(text):
-    cyr = len(re.findall(r"[А-Яа-яЁё]", text))
-    lat = len(re.findall(r"[A-Za-z]", text))
-    return cyr >= lat
+def voice_for(lang, tts):
+    """Голос Edge для языка: из настроек, а если поле пустое — голос языка по умолчанию."""
+    return str(tts.get("voice_" + lang) or "").strip() or langs.LANGUAGES[lang]["voices"][0]
 
 
 def clean_for_speech(text):
@@ -56,39 +76,90 @@ def clean_for_speech(text):
     return text.strip()
 
 
+_ENDS, _QUOTES = "。！？؟।", "」』”’）»"
+# после обычной точки нужен пробел («3.5», «app.exe»), после 。！？؟। его не ставят; закрывающая кавычка остаётся с фразой
+_SPLIT_RX = re.compile(rf"(?<=[.!?…])\s+|(?<=[{_ENDS}])(?![{_ENDS}{_QUOTES}])\s*|(?<=[{_ENDS}][{_QUOTES}])\s*")
+
+
+def _join(a, b):
+    return a + ("" if not a or a[-1] in "。！？」』）" else " ") + b
+
+
+def _size(text):
+    """Длина на слух: иероглиф звучит примерно как две буквы."""
+    return sum(2 if ord(ch) >= 0x2E80 else 1 for ch in text)
+
+
 def split_chunks(text, limit=220, first_min=10, min_len=40):
     """Делит ответ на фразы: первая (если не слишком короткая) уходит в озвучку сразу,
     пока готовятся следующие."""
     sentences = []
-    for p in re.split(r"(?<=[.!?…])\s+", text.strip()):
+    for p in _SPLIT_RX.split(text.strip()):
         while len(p) > limit:
-            cut = max(p.rfind(", ", 0, limit), p.rfind(" ", 0, limit))
+            cut = max(p.rfind(mark, 0, limit) for mark in (", ", " ", "，", "、"))
             if cut <= 0:
-                cut = limit
+                cut = limit - 1
             sentences.append(p[:cut + 1].strip())
             p = p[cut + 1:].strip()
-        if p:
-            sentences.append(p)
+        if p.strip():
+            sentences.append(p.strip())
     chunks, cur = [], ""
     for sent in sentences:
-        cur = (cur + " " + sent).strip()
-        if len(cur) >= (first_min if not chunks else min_len):
+        cur = _join(cur, sent)
+        if _size(cur) >= (first_min if not chunks else min_len):
             chunks.append(cur)
             cur = ""
     if cur:
         if chunks:
-            chunks[-1] += " " + cur
+            chunks[-1] = _join(chunks[-1], cur)
         else:
             chunks.append(cur)
     return chunks
 
 
+def speakable(text):
+    return any(ch.isalnum() for ch in text)
+
+
+# что Whisper «слышит» в тишине (титры из его обучающих данных), без пробелов и знаков. Сравнивается вся фраза целиком,
+# чтобы не терять просьбы вроде «включи субтитры»
+_NOISE = (
+    r"редакторсубтитров[а-я]{0,24}(?:корректор[а-я]{0,24})?", r"субтитры(?:сделал|создавал|делал|подогнал|создал|предоставил)\w{0,24}", r"dimatorzok",
+    r"субтитры(?:создан[ыо]?)?сообществомamaraorg", r"продолжениеследует", r"спасибозапросмотр", r"благодарюзапросмотр",
+    r"подписывайтесь(?:на(?:мой|наш)?канал)?", r"ставьтелайки(?:и?подписывайтесь(?:на(?:мой|наш)?канал)?)?",
+    r"дякую(?:ю)?(?:вам)?заперегляд", r"дякуємозаперегляд", r"субтитри(?:створені|зроблені|створив|зробив)\w{0,32}", r"продовженняслідує",
+    r"підписуйтесь(?:на(?:мій|наш)?канал)?",
+    r"(?:thanks|thankyou)(?:somuch|verymuch)?forwatching(?:thisvideo|thevideo|myvideo)?", r"(?:please)?subscribetomychannel",
+    r"(?:dontforgetto|please)(?:likeand)?subscribe", r"subtitlesbytheamaraorgcommunity", r"transcriptionbycastingwords",
+    r"sottotitolicreatidallacomunitàamaraorg", r"sottotitolierevisioneacuradi\w{1,24}", r"grazieper(?:aver(?:e)?guardato|lavisione)(?:ilvideo|questovideo)?",
+    r"iscrivetevialcanale", r"napisystworzoneprzezspołecznośćamaraorg", r"dziękuj[ęe](?:my)?zao(?:glądanie|bejrzenie)(?:filmu)?",
+    r"untertitel(?:der)?amaraorgcommunity", r"untertitelung(?:des|im)?(?:auftragdes)?(?:zdf|ard|swr|ndr|wdr|br)\w{0,20}",
+    r"untertitel(?:im)?(?:auftrag)?(?:des)?zdf\w{0,20}", r"untertitelvonstephaniegeiges", r"(?:vielen|besten)?dank(?:e)?fürs?(?:das)?zuschauen",
+    r"soustitres(?:réalisés|faits)(?:par(?:a)?|para)lacommunautédamaraorg", r"soustitragesociétéradiocanada", r"soustitrageststf?\d*",
+    r"mercidavoirregardé(?:cettevidéo|lavidéo)?", r"abonnezvous(?:àlachaîne)?",
+    r"subtítulos(?:realizados|creados)?porlacomunidaddeamaraorg", r"(?:muchas)?graciaspor(?:verelvideo|verelvídeo|ver|vernos)", r"suscríbete(?:alcanal)?",
+    r"legendas(?:feitas)?pelacomunidade(?:de)?amaraorg", r"(?:muito)?obrigad[oa]por(?:assistir|assistirem|assistiraovídeo)", r"inscrevasenocanal",
+    r"ondertitel(?:s|ing)ingedienddoordeamaraorggemeenschap", r"bedanktvoorhetkijken", r"tvgelderland\d*",
+    r"altyazımk", r"izlediğiniziçinteşekkür(?:ler|ederim|ederiz)", r"abone(?:olmayı)?(?:unutmayın)?olun",
+    r"titulkyvytvořiljohnyx", r"děkuji?(?:eme)?(?:vám)?zasledování", r"wwwhradeckesluzbycz",
+    r"undertexter(?:från|av)amaraorggemenskapen", r"undertexterstinahedin\w{0,24}", r"textningstinahedin\w{0,24}", r"tackföratt(?:ni|du)(?:har)?(?:tittat|tittade|tittar)",
+    r"(?:vă)?mulțumesc(?:pentru)?vizionare", r"(?:să)?vămulțumi(?:m|ți)pentruvizionare", r"mulțumi(?:m|esc)pentruvizionare", r"subtitrarearealizată\w{0,24}",
+    r"(?:最後まで)?ご(?:視聴|清聴|覧)(?:いただき)?ありがとうございま(?:した|す)", r"チャンネル登録(?:を)?(?:よろしく)?お願い(?:いた)?します", r"字幕視聴ありがとうございました",
+    r"(?:오늘도)?(?:영상을?)?시청해주셔서감사합니다", r"(?:mbc|kbs|sbs)뉴스\w{2,8}입니다", r"구독과좋아요(?:부탁드립니다)?", r"한글자막by\w{1,12}",
+    r"(?:谢谢|感谢)(?:大家)?(?:的)?(?:观看|收看)", r"謝謝(?:大家)?(?:的)?(?:觀看|收看)", r"請不吝點贊訂閱轉發打賞支持明鏡與點點欄目", r"请不吝点赞订阅转发打赏支持明镜与点点栏目",
+    r"字幕(?:由)?amaraorg社[区區]提供", r"字幕(?:志愿者|by)\w{1,10}",
+    r"(?:वीडियो)?देखने(?:के|केलिए)(?:लिए)?(?:आपका)?धन्यवाद", r"सब्सक्राइबकरें",
+)
+_NOISE_RX = re.compile("(?:" + "|".join(_NOISE) + ")+")
+
+
 def looks_like_noise(text):
-    low = text.lower()
-    return len(text) < 80 and any(h in low for h in HALLUCINATIONS)
+    text = unicodedata.normalize("NFC", str(text)).replace("İ", "i").lower().replace("ё", "е")
+    return bool(_NOISE_RX.fullmatch("".join(ch for ch in text if unicodedata.category(ch)[0] in "LMN")))
 
 
 BLOCK_S = 0.05
+STREAM_DEAD_S = 5.0      # столько секунд без единого блока — микрофон отключён (тишина тоже приходит блоками)
 
 
 def to_wav(audio, normalize=True):
@@ -177,34 +248,141 @@ class Segmenter:
         return None, None
 
 
-def record_utterance(stop_event=None, wait_timeout=None, max_seconds=15, min_thr=220.0, end_silence=0.7):
-    """Одна фраза с микрофона (для кнопки «Говорить»). Возвращает WAV (bytes) или None."""
-    import sounddevice as sd
+_stale = False          # прошлый раз микрофон не открылся или пропал
 
+
+def _sounddevice():
+    """PortAudio запоминает устройства при запуске: после сбоя перечитываем список, иначе вернувшийся микрофон не найти."""
+    global _stale
+    import sounddevice as sd
+    if _stale:
+        _stale = False
+        for step in ("stop", "_terminate", "_initialize"):      # stop: поток своего сигнала после перезапуска недействителен
+            try:
+                getattr(sd, step)()
+            except Exception as e:
+                print("sounddevice:", step, e)
+    return sd
+
+
+def _next_block(q, quiet):
+    """-> (блок или None, сколько секунд подряд блоков нет). Считаем ожидание, а не часы: сон ПК — не поломка."""
+    try:
+        return q.get(timeout=0.2), 0.0
+    except queue.Empty:
+        quiet += 0.2
+        if quiet >= STREAM_DEAD_S:
+            raise RuntimeError(tr("no_sound")) from None
+        return None, quiet
+
+
+def record_utterance(stop_event=None, wait_timeout=None, max_seconds=15, min_thr=220.0, end_silence=0.7, is_muted=None):
+    """Одна фраза с микрофона (для кнопки «Говорить»). Возвращает WAV (bytes) или None.
+    is_muted() — помощник сейчас говорит: его голос не записываем, время ожидания начинаем заново."""
+    global _stale
+    sd = _sounddevice()
     q = queue.Queue()
     seg = Segmenter(min_thr, end_silence, max_seconds)
-    t0 = time.time()
-    with sd.InputStream(samplerate=RATE, channels=1, dtype="int16", blocksize=int(RATE * BLOCK_S),
-                        callback=lambda indata, frames, t, status: q.put(indata.copy())):
-        while True:
-            if stop_event is not None and stop_event.is_set():
-                return None
-            try:
-                block = q.get(timeout=0.2)
-            except queue.Empty:
-                block = None
-            if block is None:
-                if wait_timeout and not seg.started and time.time() - t0 > wait_timeout:
+    t0, quiet, tail = time.time(), 0.0, 0.0
+    try:
+        with sd.InputStream(samplerate=RATE, channels=1, dtype="int16", blocksize=int(RATE * BLOCK_S),
+                            callback=lambda indata, frames, t, status: q.put(indata.copy())):
+            while True:
+                if stop_event is not None and stop_event.is_set():
                     return None
-                continue
-            ev, audio = seg.feed(block)
-            if ev == "utterance":
-                return to_wav(audio)
-            if wait_timeout and not seg.started and time.time() - t0 > wait_timeout:
+                block, quiet = _next_block(q, quiet)
+                now = time.time()
+                if is_muted is not None and is_muted():
+                    tail = now + 0.25           # звук ещё доигрывает в колонках
+                if now < tail:
+                    seg.reset()
+                    LEVEL["mic"], t0 = 0.0, now
+                    continue
+                if block is not None:
+                    ev, audio = seg.feed(block)
+                    if ev == "utterance":
+                        return to_wav(audio)
+                if wait_timeout and not seg.started and now - t0 > wait_timeout:
+                    return None
+    except Exception:
+        _stale = True
+        raise
+    finally:
+        LEVEL["mic"] = 0.0
+
+
+LEVEL = {"mic": 0.0, "out": 0.0}      # громкость микрофона и собственной речи (0..1), читает анимация
+
+
+class OutputMeter:
+    """Громкость звука, который сейчас идёт в динамики (измеритель Windows Core Audio): по ней кружок «говорит»."""
+
+    def __init__(self):
+        self.ptr, self.top, self.failed = None, .05, False
+
+    @staticmethod
+    def _call(ptr, index, *args):
+        """Вызов метода COM-объекта по номеру в таблице."""
+        import ctypes
+        table = ctypes.cast(ptr, ctypes.POINTER(ctypes.POINTER(ctypes.c_void_p)))[0]
+        proto = ctypes.WINFUNCTYPE(ctypes.c_long, ctypes.c_void_p, *(type(a) if isinstance(a, ctypes._SimpleCData)
+                                                                    else ctypes.c_void_p for a in args))
+        return proto(table[index])(ptr, *args)
+
+    def open(self):
+        """Берёт текущее устройство вывода: его могли сменить (наушники), поэтому открываем перед каждой репликой."""
+        self.close()
+        self.failed, self.top = True, .05
+        try:
+            import ctypes
+            import uuid
+
+            def guid(s):
+                return ctypes.create_string_buffer(uuid.UUID(s).bytes_le, 16)
+            ole = ctypes.WinDLL("ole32")
+            ole.CoInitializeEx(None, 2)
+            enum, dev, meter = ctypes.c_void_p(), ctypes.c_void_p(), ctypes.c_void_p()
+            if ole.CoCreateInstance(guid("BCDE0395-E52F-467C-8E3D-C4579291692E"), None, 23,
+                                    guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), ctypes.byref(enum)):
+                return
+            try:
+                if self._call(enum, 4, ctypes.c_int(0), ctypes.c_int(1), ctypes.byref(dev)) or not dev:
+                    return
+                try:
+                    if self._call(dev, 3, guid("C02216F6-8C67-4B5B-9D00-D008E73E0064"), ctypes.c_int(23), None,
+                                  ctypes.byref(meter)) or not meter:
+                        return
+                    self.ptr, self.failed = meter, False
+                finally:
+                    self._call(dev, 2)
+            finally:
+                self._call(enum, 2)
+        except Exception as e:
+            print("output meter:", e)
+
+    def read(self):
+        """0..1 относительно недавнего максимума или None, если измерить нельзя."""
+        if self.ptr is None:
+            return None
+        import ctypes
+        v = ctypes.c_float()
+        try:
+            if self._call(self.ptr, 3, ctypes.byref(v)):
+                self.close()
                 return None
+        except OSError:
+            self.ptr = None
+            return None
+        self.top = max(v.value, self.top * .995, .05)        # тихий и громкий голос двигают кружок одинаково
+        return min(1.0, v.value / self.top) ** 1.3
 
-
-LEVEL = {"mic": 0.0}      # последний уровень микрофона (0..1), читает анимация
+    def close(self):
+        ptr, self.ptr = self.ptr, None
+        if ptr is not None:
+            try:
+                self._call(ptr, 2)
+            except OSError:
+                pass
 
 
 class MicListener:
@@ -218,6 +396,12 @@ class MicListener:
         self.stop_evt = threading.Event()
         self.work = queue.Queue()
         self.mute_until = 0.0
+        self.recording = False          # человек уже начал фразу
+        try:                            # старые обработчики принимают только запись
+            args = inspect.signature(on_utterance).parameters.values()
+            self._with_start = any(a.name == "started" or a.kind is a.VAR_KEYWORD for a in args)
+        except (TypeError, ValueError):
+            self._with_start = False
 
     def start(self):
         threading.Thread(target=self._capture, daemon=True).start()
@@ -226,24 +410,32 @@ class MicListener:
     def stop(self):
         self.stop_evt.set()
 
-    def mute(self, seconds):
+    def mute(self, seconds, force=False):
+        """Не слушать seconds секунд (свой сигнал «услышал»). Уже начатую фразу не обрываем, если не просят force.
+        -> True, если микрофон заглушён."""
+        if self.recording and not force:
+            return False
         self.mute_until = max(self.mute_until, time.time() + seconds)
+        return True
 
     def _worker(self):
         while not self.stop_evt.is_set():
             try:
-                wav = self.work.get(timeout=0.3)
+                wav, started = self.work.get(timeout=0.3)
             except queue.Empty:
                 continue
             while self.work.qsize() > 1:        # накопилась очередь — берём самую свежую фразу
-                wav = self.work.get_nowait()
+                wav, started = self.work.get_nowait()
             try:
-                self.on_utterance(wav)
+                if self._with_start:
+                    self.on_utterance(wav, started=started)
+                else:
+                    self.on_utterance(wav)
             except Exception as e:
                 self.on_error(e)
 
     def _capture(self):
-        import sounddevice as sd
+        global _stale
         q = queue.Queue(maxsize=400)
 
         def cb(indata, frames, t, status):
@@ -252,138 +444,207 @@ class MicListener:
             except queue.Full:
                 pass
         min_thr, end_sil = self.get_cfg()
-        seg = Segmenter(min_thr, end_sil)
+        seg, quiet, started = Segmenter(min_thr, end_sil), 0.0, 0.0
         try:
+            sd = _sounddevice()
             with sd.InputStream(samplerate=RATE, channels=1, dtype="int16", blocksize=int(RATE * BLOCK_S), callback=cb):
                 while not self.stop_evt.is_set():
-                    try:
-                        block = q.get(timeout=0.2)
-                    except queue.Empty:
+                    block, quiet = _next_block(q, quiet)
+                    if block is None:
                         continue
                     if self.is_muted():
                         self.mute_until = max(self.mute_until, time.time() + 0.5)   # хвост после озвучки
                     if time.time() < self.mute_until:
+                        if seg.started:             # фразу перебил ответ помощника
+                            self.on_state("idle")
                         seg.reset()
+                        self.recording, LEVEL["mic"] = False, 0.0
                         continue
                     seg.min_thr, seg.end_silence = self.get_cfg()
                     ev, audio = seg.feed(block)
+                    self.recording = seg.started
                     if ev == "voice":
+                        started = time.time() - 2 * BLOCK_S      # начало речи замечаем со второго громкого блока
                         self.on_state("voice")
                     elif ev == "utterance":
                         self.on_state("processing")
-                        self.work.put(to_wav(audio))
+                        self.work.put((to_wav(audio), started))
                     elif ev == "noise":
                         self.on_state("idle")
         except Exception as e:
+            _stale = True
             self.stop_evt.set()          # поток микрофона не открылся/оборвался
             self.on_error(e)
+        finally:
+            self.recording, LEVEL["mic"] = False, 0.0
 
+
+TMP_PREFIX = "pearmind-tts-"
+EDGE_WAIT_S = 20.0       # дольше одну фразу не ждём: зависший DNS таймаутом самого запроса не прерывается
+_NET_ERRORS = {"ClientError", "WebSocketError", "ConnectionClosedBeforeAudio", "IncompleteAudio", "SkewAdjustmentError"}
+
+
+def is_network_error(e):
+    """Виновата сеть или сервис (а не фраза и не имя голоса). Классы aiohttp и edge-tts сверяем по имени: набор зависит от версии."""
+    if isinstance(e, (FileNotFoundError, PermissionError)):
+        return False                # временный файл, а не сеть
+    return isinstance(e, (OSError, TimeoutError, asyncio.TimeoutError)) or any(c.__name__ in _NET_ERRORS for c in type(e).__mro__)
+
+
+def _drop(path):
+    """Удаляет временный звук; MCI и антивирус отпускают файл не сразу."""
+    for _ in range(10):
+        try:
+            os.remove(path)
+            return
+        except FileNotFoundError:
+            return
+        except OSError:
+            time.sleep(0.05)
+
+
+def _sweep():
+    """Убирает звук, оставшийся после аварийного выхода. Свежие файлы могут принадлежать второй копии программы."""
+    for f in Path(tempfile.gettempdir()).glob(TMP_PREFIX + "*.mp3"):
+        try:
+            if time.time() - f.stat().st_mtime > 3600:
+                f.unlink()
+        except OSError:
+            pass
+
+
+class Cancelled(Exception):
+    pass
 
 
 class Speaker:
-    """Озвучка. Edge (онлайн) с быстрым переходом на офлайн-голос Windows, если сеть/сервис недоступны."""
+    """Озвучка. Edge (онлайн) с быстрым переходом на офлайн-голос Windows, если сеть/сервис недоступны.
+
+    У каждой фразы номер поколения. «Замолчать» увеличивает его, и всё начатое раньше (синтез, проигрывание, процесс Windows)
+    видит, что устарело, а фраза, сказанная сразу после остановки, звучит."""
 
     def __init__(self, cfg, notify=None):
-        self.cfg = cfg
+        global _cfg
+        self.cfg = _cfg = cfg
         self.notify = notify or (lambda m: None)
         self.q = queue.Queue()
+        self.lock = threading.Lock()
+        self.gen = self.now = 0  # последнее поколение и поколение фразы, которая звучит
+        self.lang = None         # язык задан явно (проба голоса)
         self.proc = None
-        self.busy = False
-        self.cancel = threading.Event()
+        self.meter = OutputMeter()
         self.edge_ok = None      # None — ещё не знаем, True — работает, False — недоступен
+        self.mp3_retry = 0.0     # Windows не играет mp3 (нет кодеков): до этого времени Edge не беспокоим
         self._warned = False
+        self._no_voice = set()   # языки, о которых уже сказали, что офлайн-голоса нет
         threading.Thread(target=self._loop, daemon=True).start()
         threading.Thread(target=self._probe_loop, daemon=True).start()
 
-    def say(self, text):
-        self.q.put(text)
+    def say(self, text, lang=None):
+        """lang — язык текста, если он точно известен; иначе определяем сами."""
+        self.q.put((self.gen, text, lang))
 
     def is_busy(self):
-        return self.busy or not self.q.empty()
+        return self.q.unfinished_tasks > 0      # считает и ту фразу, что уже взята из очереди
 
     def stop(self):
-        self.cancel.set()
+        with self.lock:
+            self.gen += 1
         try:
             while True:
                 self.q.get_nowait()
+                self.q.task_done()
         except queue.Empty:
             pass
-        p = self.proc
+        self._kill(self.proc)
+
+    @staticmethod
+    def _kill(p):
         if p and p.poll() is None:
-            p.kill()
+            try:
+                p.kill()
+            except OSError:
+                pass
+
+    def _stopped(self):
+        return self.now != self.gen
 
     def _loop(self):
         while True:
-            text = self.q.get()
-            self.busy = True
-            self.cancel.clear()
+            self.now, text, self.lang = self.q.get()
             try:
-                self._speak(text)
+                if not self._stopped():
+                    self._speak(text)
             except Exception as e:
                 print("tts error:", e)
             finally:
-                self.busy = False
-
-    def _lang_ru(self):
-        return self.cfg.data.get("ui_lang", "ru") == "ru"
+                LEVEL["out"] = 0.0
+                self.lang = None
+                self.q.task_done()
 
     def _pick_lang(self, text):
-        """Язык озвучки: кириллица -> ru; латиница -> it (ответы итальянские или текст похож на итальянский) | en."""
-        if is_cyrillic(text):
-            return "ru"
+        """Язык озвучки: заданный язык ответов, если его алфавит есть в тексте, иначе решает сам текст."""
+        if self.lang in langs.LANGUAGES:
+            return self.lang
         c = self.cfg.data
-        rl = c.get("reply_lang", "auto")
-        if rl == "it":
-            return "it"
-        if rl == "auto":
-            if looks_italian(text):
-                return "it"
-            english = re.search(r"\b(the|and|you|your|is|are|hello|hi|there|this|that|with|for|what|how|can|will|have|not|sure|opening|done)\b",
-                                text.lower())
-            if c.get("ui_lang") == "it" and not english:
-                return "it"
-        return "en"
+        rl, prefer = c.get("reply_lang", "auto"), (c.get("reply_lang", "auto"), c.get("ui_lang", "ru"))
+        return rl if langs.fits(text, rl) else detect_language(text, prefer)
 
     def _mark_edge_down(self, err):
         self.edge_ok = False
         print("edge-tts недоступен:", err)
         if not self._warned:
             self._warned = True
-            self.notify({"ru": "Голос Edge недоступен (сеть/сервис) — говорю офлайн-голосом Windows. Проверю позже.",
-                         "it": "Voce Edge non disponibile (rete/servizio): uso la voce offline di Windows. Riproverò più tardi."}
-                        .get(self.cfg.data.get("ui_lang", "ru"),
-                             "Edge voice unavailable (network/service) - using the offline Windows voice. Will retry later."))
+            self.notify(tr("edge_down"))
+
+    def _probe(self):
+        """Фоновая проверка Edge: быстро узнаём, работает ли он, чтобы не ждать таймаутов при ответе.
+        Речь выключена или выбран офлайн-голос — в сеть не ходим. -> True, если проверяли."""
+        t = self.cfg.data["tts"]
+        if not t.get("enabled", True) or t.get("engine", "edge") != "edge" or self.edge_ok is True:
+            return False
+        try:
+            import edge_tts
+            _drop(self._edge_file(edge_tts, "OK", voice_for("en", {}), {}, timeout=6))
+            self.edge_ok = True
+        except Exception as e:
+            if isinstance(e, ImportError) or is_network_error(e):
+                self._mark_edge_down(e)
+        return True
 
     def _probe_loop(self):
-        """Фоновая проверка Edge: быстро узнаём, работает ли он, чтобы не ждать таймаутов при ответе."""
+        _sweep()
         while True:
-            if self.cfg.data["tts"].get("engine") == "edge" and self.edge_ok is not True:
-                try:
-                    import edge_tts
-                    path = self._edge_file(edge_tts, "Проверка.", self.cfg.data["tts"]["voice_ru"], {}, timeout=6)
-                    os.remove(path)
-                    self.edge_ok = True
-                except Exception as e:
-                    self._mark_edge_down(e)
-            time.sleep(120)
+            time.sleep(120 if self._probe() else 5)
 
     def _speak(self, text):
         t = self.cfg.data["tts"]
         text = clean_for_speech(text)
-        if not t.get("enabled", True) or not text:
+        if not t.get("enabled", True) or not speakable(text):
             return
         lang = self._pick_lang(text)
-        voice = {"ru": t["voice_ru"], "it": t.get("voice_it", "it-IT-DiegoNeural")}.get(lang, t["voice_en"])
         rest = text
-        if t.get("engine", "edge") == "edge" and self.edge_ok is not False:
-            rest = self._speak_edge(text, voice, t)
-        if rest and not self.cancel.is_set():
+        if t.get("engine", "edge") == "edge" and self.edge_ok is not False and time.monotonic() >= self.mp3_retry:
+            rest = self._speak_edge(text, lang, t)
+        if rest and not self._stopped():
             self._offline(rest, lang, t)
+
+    @staticmethod
+    def _mci():
+        import ctypes
+        return ctypes.windll.winmm.mciSendStringW
+
+    def _measure(self):
+        LEVEL["out"] = round(self.meter.read() or 0.0, 3)
+
+    def _quiet(self):
+        self.meter.close()
+        LEVEL["out"] = 0.0
 
     def _play(self, path):
         """Играет mp3 встроенным в Windows MCI (дополнительные программы не нужны)."""
         import ctypes
-        mci = ctypes.windll.winmm.mciSendStringW
+        mci = self._mci()
         alias = "jarvis_tts"
         mci(f"close {alias}", None, 0, 0)
         err = mci(f'open "{path}" type mpegvideo alias {alias}', None, 0, 0)
@@ -397,19 +658,25 @@ class Speaker:
                 return int(buf.value) if not mci(f"status {alias} {what}", buf, 32, 0) and buf.value.isdigit() else None
             mci(f"set {alias} time format milliseconds", None, 0, 0)
             length = ask("length") or 0
+            if self._stopped():
+                return
             err = mci(f"play {alias}", None, 0, 0)
             if err or not length:
                 raise RuntimeError(f"MCI: звук не воспроизводится (код {err})")
+            self.meter.open()
             limit = time.time() + length / 1000 + 2.0        # запас на случай, если позиция «застрянет»
-            while not self.cancel.is_set() and time.time() < limit:
+            while not self._stopped() and time.time() < limit:
                 pos = ask("position")
                 if pos is None or pos >= length:
                     break
+                self._measure()
                 time.sleep(0.03)
         finally:
+            self._quiet()
             mci(f"close {alias}", None, 0, 0)
 
-    def _edge_file(self, edge_tts, text, voice, t, timeout=8):
+    def _edge_file(self, edge_tts, text, voice, t, timeout=8, spare="", stopped=lambda: False):
+        """Синтез одной фразы в файл. spare — голос по умолчанию на случай, если выбранного не существует."""
         kw = {}
         if int(t.get("rate", 0)):
             kw["rate"] = f"{int(t['rate']):+d}%"
@@ -417,76 +684,139 @@ class Speaker:
             kw["pitch"] = f"{int(t['pitch']):+d}Hz"
         if int(t.get("volume", 100)) != 100:
             kw["volume"] = f"{int(t['volume']) - 100:+d}%"
-        attempts = [kw, {}] if kw else [{}]
-        fd, path = tempfile.mkstemp(suffix=".mp3")
+        attempts = [(voice, kw)] + ([(voice, {})] if kw else []) + ([(spare, {})] if spare and spare != voice else [])
+        fd, path = tempfile.mkstemp(prefix=TMP_PREFIX, suffix=".mp3")
         os.close(fd)
-        last = None
-        for params in attempts:
+
+        async def save(name, params):
+            task = asyncio.ensure_future(edge_tts.Communicate(text, name, **params).save(path))
+            end = time.monotonic() + timeout
             try:
-                asyncio.run(asyncio.wait_for(edge_tts.Communicate(text, voice, **params).save(path), timeout))
+                while not (await asyncio.wait({task}, timeout=0.1))[0]:
+                    if stopped():
+                        raise Cancelled
+                    if time.monotonic() > end:
+                        raise TimeoutError("edge-tts: таймаут")
+                task.result()
+            finally:
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)     # файл закрыт, его можно удалить
+        last = None
+        for name, params in attempts:
+            try:
+                asyncio.run(save(name, params))
                 if os.path.getsize(path) > 0:
                     return path
                 last = RuntimeError("пустой звук")
-            except asyncio.TimeoutError:
-                last = TimeoutError("edge-tts: таймаут")
-                break          # при таймауте повторять бессмысленно
             except Exception as e:
                 last = e
-                if "No audio" not in str(e):
-                    break      # повтор без настроек имеет смысл только для «No audio»
-        try:
-            os.remove(path)
-        except OSError:
-            pass
+                if isinstance(e, Cancelled) or is_network_error(e):
+                    break           # повтор имеет смысл, только если не понравились настройки или голос
+        _drop(path)
         raise last
 
-    def _speak_edge(self, text, voice, t):
+    def _speak_edge(self, text, lang, t):
         """Говорит фразами (первая начинается сразу). Возвращает нераспетую часть при сбое, иначе None."""
         try:
             import edge_tts
         except ImportError as e:
             self._mark_edge_down(e)
             return text
-        chunks = split_chunks(text)
-        files = queue.Queue()
+        chunks = [c for c in split_chunks(text) if speakable(c)]
+        voice, spare, mine = voice_for(lang, t), voice_for(lang, {}), self.now
+        files, over = queue.Queue(), threading.Event()       # over — слушать больше некому: готовое сразу удаляем
+        gate = threading.Lock()
+
+        def stale():
+            return over.is_set() or mine != self.gen
 
         def produce():
             for i, ch in enumerate(chunks):
-                if self.cancel.is_set():
-                    break
+                if stale():
+                    return
                 try:
-                    files.put(("ok", i, self._edge_file(edge_tts, ch, voice, t)))
+                    kind, val = "ok", self._edge_file(edge_tts, ch, voice, t, spare=spare, stopped=stale)
                 except Exception as e:
-                    files.put(("err", i, e))
+                    kind, val = "down" if is_network_error(e) else "skip", e
+                with gate:
+                    if not over.is_set():
+                        files.put((kind, i, val))
+                        val = None
+                if kind == "ok" and val:
+                    _drop(val)
+                if kind == "down":
                     return
             files.put(("end", len(chunks), None))
 
         threading.Thread(target=produce, daemon=True).start()
-        while True:
-            kind, i, val = files.get()
-            if kind == "end":
-                self.edge_ok = True
-                return None
-            if kind == "err":
-                if self.cancel.is_set():
-                    return None
-                self._mark_edge_down(val)
-                return " ".join(chunks[i:])
-            try:
-                if not self.cancel.is_set():
-                    self._play(val)
-            finally:
+        done, since = 0, time.monotonic()
+        try:
+            while not self._stopped():
                 try:
-                    os.remove(val)
-                except OSError:
-                    pass
+                    kind, i, val = files.get(timeout=0.05)
+                except queue.Empty:
+                    if time.monotonic() - since < EDGE_WAIT_S:
+                        continue
+                    kind, i, val = "down", done, TimeoutError("edge-tts: нет ответа")
+                if kind == "end":
+                    self.edge_ok = True
+                    return None
+                if kind == "down":
+                    self._mark_edge_down(val)
+                    return " ".join(chunks[i:])
+                if kind == "skip":          # эту фразу Edge произнести не смог, остальные скажет
+                    print("edge-tts пропустил фразу:", val)
+                    self._offline(chunks[i], lang, t)
+                else:
+                    try:
+                        self._play(val)
+                    except Exception as e:  # MCI не играет mp3 (Windows N без кодеков): договорит офлайн-голос
+                        print("tts play:", e)
+                        self.mp3_retry = time.monotonic() + 120
+                        return " ".join(chunks[i:])
+                    finally:
+                        _drop(val)
+                done, since = i + 1, time.monotonic()
+            return None
+        finally:
+            with gate:
+                over.set()
+            while not files.empty():
+                kind, _i, val = files.get_nowait()
+                if kind == "ok":
+                    _drop(val)
 
-    def _offline(self, text, cyr, t):      # cyr: код языка "ru" | "it" | "en"
-        """Офлайн-голос Windows (SAPI) через PowerShell; для русского нужен русский голос в Windows."""
-        env = dict(os.environ, JARVIS_TEXT=text, JARVIS_LANG=cyr,
-                   JARVIS_RATE=str(max(-10, min(10, int(t["rate"] / 5)))),
-                   JARVIS_VOL=str(max(0, min(100, int(t["volume"])))))
-        self.proc = subprocess.Popen(
+    def _offline(self, text, lang, t):
+        """Офлайн-голос Windows (SAPI) через PowerShell; голос этого языка должен быть установлен в Windows."""
+        env = dict(os.environ, JARVIS_TEXT=text[:20000], JARVIS_LANG=lang + "-", JARVIS_LOCALE=voice_for(lang, {})[:5],
+                   JARVIS_RATE=str(max(-10, min(10, int(t.get("rate", 0) / 5)))),
+                   JARVIS_VOL=str(max(0, min(100, int(t.get("volume", 100))))))
+        p = self.proc = subprocess.Popen(
             ["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", SAPI_SCRIPT],
             env=env, creationflags=NO_WINDOW)
-        self.proc.wait()
+        # с запасом даже для самой медленной речи; зависший процесс иначе держал бы микрофон выключенным до перезапуска
+        end = time.monotonic() + 30 + _size(text) / 4 * (2 if lang in ("ja", "zh", "ko") else 1)
+        try:
+            self.meter.open()
+            while True:
+                if self._stopped():         # в том числе если «Замолчать» нажали, пока процесс запускался
+                    self._kill(p)
+                    return
+                if time.monotonic() > end:
+                    self._kill(p)
+                    print("sapi: таймаут")
+                    return
+                try:
+                    code = p.wait(timeout=0.05)
+                    break
+                except subprocess.TimeoutExpired:
+                    self._measure()
+        finally:
+            self._quiet()
+            self.proc = None
+        if code == NO_VOICE:
+            if lang not in self._no_voice:      # говорим один раз, но каждый раз проверяем: голос могли установить
+                self._no_voice.add(lang)
+                self.notify(tr("no_offline", lang=langs.LANGUAGES[lang]["name"]))
+        elif code:
+            print("sapi: код", code)

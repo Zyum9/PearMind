@@ -1,0 +1,37 @@
+/* Корректурный лист: две колонки, между ними волосяная линия; в узком окне — одна под другой */
+.tw { container-type: inline-size; scroll-margin-top: 34px; }
+.tw-b { scroll-margin: 34px 0; }
+.tw .sub + .fine { margin-top: 6px; }
+.tw-top { margin: 14px 0 10px; }
+.tw-sheet { display: grid; grid-template: "a" "act" "b" / minmax(0, 1fr); }
+.tw-a { grid-area: a; } .tw-b { grid-area: b; } .tw-acts { grid-area: act; }
+.tw-a, .tw-b { min-width: 0; border-top: 1px solid var(--line); }
+.tw-h { display: flex; justify-content: space-between; gap: 14px; padding-top: 12px; font-size: 14px; color: var(--muted); }
+.tw-sheet .area { display: block; min-height: 184px; font-size: 17px; scrollbar-gutter: stable; }
+.tw-out { min-height: 60px; max-height: 360px; overflow: auto; padding: 8px 0 10px; font-size: 17px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.tw-out .bar { margin: 11px 0 14px; }
+.tw-out:focus-visible { outline-offset: 2px; }
+.tw-out ins { text-decoration: underline 2px var(--accent); text-underline-offset: 4px; text-decoration-skip-ink: none; }
+.tw-say:not(:empty) { margin-top: 8px; }
+.tw-say.bad { color: var(--danger); }
+.tw-b .acts { margin: 8px 0 0; }
+.tw-b .acts:empty { display: none; }
+.tw-acts { padding: 16px 0 22px; }
+.tw-acts .acts { margin: 0; gap: 6px 26px; }
+.tw-acts .tw-tr { gap: 2px 14px; margin: 6px 0; }
+.tw-own .btn { max-width: 100%; }
+.tw-own .btn span { overflow: hidden; text-overflow: ellipsis; padding-bottom: 5px; margin-bottom: -5px; }
+.tw-add { color: var(--muted); }
+.tw-mine { margin-bottom: 22px; }
+.tw-mine:empty { display: none; }
+.tw-mine li { display: flex; align-items: center; gap: 4px; padding: 9px 0; border-top: 1px solid var(--line); }
+.tw-mine li:last-child { border-bottom: 1px solid var(--line); }
+.tw-mine li.on b { color: var(--accent); }
+.tw-mine div { flex: 1; min-width: 0; }
+.tw-mine b { display: block; font-weight: 400; overflow-wrap: anywhere; }
+.tw-mine span { display: block; font-size: 14px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@container (min-width: 560px) {
+  .tw-sheet { grid-template: "a b" auto "act act" auto / minmax(0, 1fr) minmax(0, 1fr); }
+  .tw-a { padding-right: 24px; } .tw-b { padding: 0 0 4px 24px; border-left: 1px solid var(--line); }
+  .tw-acts { margin-top: 18px; }
+}

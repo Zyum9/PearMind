@@ -5,14 +5,40 @@ import re
 
 import requests
 
+from .langs import LANGUAGES, pick
+
 NAME_HINT = "PearMind"      # имя помощника для подсказки распознаванию речи (ставит интерфейс)
+LANG = lambda: "ru"         # язык сообщений: здесь настроек нет, его подставляет Router
+
+STR = {
+    "network": {"ru": "сеть: {e}", "en": "network: {e}", "it": "rete: {e}"},
+    "timeout": {"ru": "сервис не ответил за {s} с", "en": "the service did not answer within {s} s", "it": "il servizio non ha risposto entro {s} s"},
+    "empty": {"ru": "пустой ответ", "en": "empty reply", "it": "risposta vuota"},
+    "reply": {"ru": "ответ модели: {e}", "en": "model reply: {e}", "it": "risposta del modello: {e}"},
+    "no_vision": {"ru": "у этого ключа нет модели с поддержкой изображений", "en": "this key has no model that understands images",
+                  "it": "questa chiave non ha un modello che capisce le immagini"},
+    "no_model": {"ru": "у этого ключа не выбрана модель", "en": "no model is selected for this key", "it": "nessun modello scelto per questa chiave"},
+    "no_speech": {"ru": "этот сервис не распознаёт речь", "en": "this service does not recognise speech", "it": "questo servizio non riconosce il parlato"},
+}
+
+
+def tr(key, **kw):
+    s = pick("providers." + key, STR[key], LANG())
+    for k, v in kw.items():
+        s = s.replace("{" + k + "}", str(v))
+    return s
 
 
 class ProviderError(Exception):
-    def __init__(self, message, status=None, retry_after=None):
+    """code — причина для программы: mic, local_unset, no_stt, no_keys, all_failed, other. Текст — для человека, на его языке."""
+
+    def __init__(self, message, status=None, retry_after=None, network=False, timeout=False, code="other"):
         super().__init__(message)
         self.status = status
         self.retry_after = retry_after
+        self.network = network or timeout   # до сервиса не достучались
+        self.timeout = timeout              # ждали и не дождались: сразу повторять бессмысленно
+        self.code = code
 
 
 PROVIDERS = {
@@ -212,7 +238,13 @@ def _error_text(r):
             return str(err)[:300]
     except ValueError:
         pass
-    return (r.text or "пустой ответ")[:300]
+    return (r.text or tr("empty"))[:300]
+
+
+def _net_error(e, timeout):
+    if isinstance(e, getattr(requests, "Timeout", ())):
+        return ProviderError(tr("timeout", s=timeout), timeout=True)
+    return ProviderError(tr("network", e=e.__class__.__name__), network=True)
 
 
 def _post(url, headers, payload=None, timeout=60, files=None, data=None):
@@ -222,7 +254,7 @@ def _post(url, headers, payload=None, timeout=60, files=None, data=None):
         else:
             r = requests.post(url, headers=headers, json=payload, timeout=timeout)
     except requests.RequestException as e:
-        raise ProviderError("сеть: " + e.__class__.__name__) from e
+        raise _net_error(e, timeout) from e
     return _check(r)
 
 
@@ -230,7 +262,7 @@ def _get(url, headers, timeout=30):
     try:
         r = requests.get(url, headers=headers, timeout=timeout)
     except requests.RequestException as e:
-        raise ProviderError("сеть: " + e.__class__.__name__) from e
+        raise _net_error(e, timeout) from e
     return _check(r)
 
 
@@ -251,6 +283,15 @@ def _prepare(messages):
     return system, turns
 
 
+_REASONING = re.compile(r"(?:gpt-[5-9]|gpt-\d\d|o\d)", re.I)
+
+
+def _reasoning_limits(payload):
+    """GPT-5 и новее: своя temperature запрещена, а в лимит входят и «размышления» — короткого не хватило бы на ответ."""
+    payload.pop("temperature", None)
+    payload["max_completion_tokens"] = max(4096, payload["max_completion_tokens"])
+
+
 def _openai(entry, p, model, system, turns, image, json_mode, timeout, max_tokens=None):
     msgs = [{"role": "system", "content": system}] if system else []
     for i, t in enumerate(turns):
@@ -260,22 +301,35 @@ def _openai(entry, p, model, system, turns, image, json_mode, timeout, max_token
                        {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + image}}]
         msgs.append({"role": t["role"], "content": content})
     payload = {"model": model, "messages": msgs, "temperature": 0.6, "max_tokens": max_tokens or 1500}
+    if entry["provider"] == "openai":       # новое имя лимита понимают все модели OpenAI, старое — уже нет
+        payload["max_completion_tokens"] = payload.pop("max_tokens")
+        if _REASONING.match(model):
+            _reasoning_limits(payload)
     if json_mode:
         payload["response_format"] = {"type": "json_object"}
     headers = {"Authorization": "Bearer " + entry["key"]}
     url = p["base"] + "/chat/completions"
-    try:
-        r = _post(url, headers, payload, timeout)
-    except ProviderError as e:
-        if e.status == 400 and json_mode:
-            payload.pop("response_format", None)
+    while True:
+        try:
             r = _post(url, headers, payload, timeout)
-        else:
-            raise
+            break
+        except ProviderError as e:          # сервис сам говорит, что ему мешает; каждую правку делаем один раз
+            text = str(e)
+            if e.status != 400:
+                raise
+            if "max_completion_tokens" in text and "max_tokens" in payload:
+                payload["max_completion_tokens"] = payload.pop("max_tokens")
+                _reasoning_limits(payload)
+            elif "temperature" in text and "temperature" in payload:
+                payload.pop("temperature")
+            elif "response_format" in payload:
+                payload.pop("response_format")
+            else:
+                raise
     try:
         content = r.json()["choices"][0]["message"]["content"]
-    except (KeyError, IndexError, ValueError):
-        raise ProviderError("ответ модели: " + _error_text(r))
+    except (KeyError, IndexError, TypeError, ValueError):
+        raise ProviderError(tr("reply", e=_error_text(r))) from None
     if isinstance(content, list):
         content = "".join(c.get("text", "") for c in content if isinstance(c, dict))
     return content or ""
@@ -300,7 +354,7 @@ def _ollama(entry, p, model, system, turns, image, json_mode, timeout, max_token
     try:
         return r.json()["message"]["content"] or ""
     except (KeyError, TypeError, ValueError):
-        raise ProviderError("ответ модели: " + _error_text(r)) from None
+        raise ProviderError(tr("reply", e=_error_text(r))) from None
 
 
 def _gemini(entry, p, model, system, turns, image, json_mode, timeout, max_tokens=None):
@@ -320,9 +374,9 @@ def _gemini(entry, p, model, system, turns, image, json_mode, timeout, max_token
               {"x-goog-api-key": entry["key"]}, payload, timeout)
     try:
         parts = r.json()["candidates"][0]["content"]["parts"]
-    except (KeyError, IndexError, ValueError):
-        raise ProviderError("пустой ответ: " + r.text[:200])
-    return "".join(x.get("text", "") for x in parts)
+    except (KeyError, IndexError, TypeError, ValueError):
+        raise ProviderError(tr("empty") + ": " + r.text[:200]) from None
+    return "".join(x.get("text", "") for x in parts if not x.get("thought"))
 
 
 def _anthropic(entry, p, model, system, turns, image, json_mode, timeout, max_tokens=None):
@@ -333,15 +387,15 @@ def _anthropic(entry, p, model, system, turns, image, json_mode, timeout, max_to
             content = [{"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": image}},
                        {"type": "text", "text": t["content"]}]
         msgs.append({"role": t["role"], "content": content})
-    payload = {"model": model, "max_tokens": max_tokens or 900, "temperature": 0.6, "messages": msgs}
+    payload = {"model": model, "max_tokens": max_tokens or 1500, "messages": msgs}
     if system:
         payload["system"] = system
     r = _post(p["base"] + "/messages",
               {"x-api-key": entry["key"], "anthropic-version": "2023-06-01"}, payload, timeout)
     try:
         return "".join(b.get("text", "") for b in r.json()["content"] if b.get("type") == "text")
-    except (KeyError, ValueError):
-        raise ProviderError("пустой ответ: " + r.text[:200])
+    except (KeyError, TypeError, ValueError):
+        raise ProviderError(tr("empty") + ": " + r.text[:200]) from None
 
 
 def complete(entry, messages, image=None, json_mode=True, timeout=None, max_tokens=None):
@@ -350,11 +404,11 @@ def complete(entry, messages, image=None, json_mode=True, timeout=None, max_toke
     if image:
         model = entry["vision_model"] if "vision_model" in entry else p["vision"]
         if not model:
-            raise ProviderError("у этого ключа нет модели с поддержкой изображений")
+            raise ProviderError(tr("no_vision"))
     else:
         model = entry.get("model") or p["model"]
     if not model:
-        raise ProviderError("у этого ключа не выбрана модель")
+        raise ProviderError(tr("no_model"))
     if max_tokens and entry["provider"] == "groq":
         max_tokens = min(max_tokens, 6000)      # у бесплатного Groq лимит токенов в минуту считается вместе с этим числом
     if timeout is None:                         # локальная модель может долго загружаться, длинный код пишется минуты
@@ -366,19 +420,30 @@ def complete(entry, messages, image=None, json_mode=True, timeout=None, max_toke
 
 # ---------- распознавание речи ----------
 
-def transcribe(entry, wav_bytes, language=None, prompt=None, timeout=60):
+_HEARD = {w for code, v in LANGUAGES.items() for w in (code, v["english"].lower().split()[-1])}      # как Whisper называет язык
+
+
+def transcribe(entry, wav_bytes, language=None, prompt=None, timeout=60, hint=None):
+    """language — язык известен точно; hint — вероятный язык, когда сервис определяет его сам."""
+    if language == "auto":
+        language = None
     prov = entry["provider"]
     p = PROVIDERS[prov]
     if prov in ("groq", "openai"):
-        def call(model):
-            data = {"model": model, "response_format": "json", "temperature": "0"}
-            if language and language != "auto":
+        def call(model, language=language):
+            detect = not language and "whisper" in model
+            data = {"model": model, "response_format": "verbose_json" if detect else "json", "temperature": "0"}
+            if language:
                 data["language"] = language
             if prompt:
                 data["prompt"] = prompt
             r = _post(p["base"] + "/audio/transcriptions", {"Authorization": "Bearer " + entry["key"]},
                       files={"file": ("audio.wav", wav_bytes, "audio/wav")}, data=data, timeout=timeout)
-            return (r.json().get("text") or "").strip()
+            out = r.json()
+            heard = str(out.get("language") or "").lower()
+            if detect and hint and heard and heard not in _HEARD:
+                return call(model, hint)    # на коротких фразах сервис иногда слышит валлийский: просим вероятный язык
+            return (out.get("text") or "").strip()
 
         model = entry.get("stt_model") or ("whisper-large-v3-turbo" if prov == "groq" else "whisper-1")
         try:
@@ -393,7 +458,9 @@ def transcribe(entry, wav_bytes, language=None, prompt=None, timeout=60):
             raise
     if prov == "gemini":
         model = entry.get("model") or p["model"]
-        text = ("Transcribe this audio verbatim. Output only the spoken words, nothing else. "
+        spoken = LANGUAGES.get(language or hint, {}).get("english")
+        about = f"The speaker {'speaks' if language else 'most likely speaks'} {spoken}. " if spoken else ""
+        text = ("Transcribe this audio verbatim in the language spoken. Output only the spoken words, nothing else. " + about +
                 f"The speaker may address an assistant named {NAME_HINT}. If there is no speech, output nothing.")
         payload = {"contents": [{"role": "user", "parts": [
             {"text": text},
@@ -405,7 +472,7 @@ def transcribe(entry, wav_bytes, language=None, prompt=None, timeout=60):
         except (KeyError, IndexError, ValueError):
             return ""
         return "".join(x.get("text", "") for x in parts).strip()
-    raise ProviderError("этот сервис не распознаёт речь")
+    raise ProviderError(tr("no_speech"))
 
 
 # ---------- список моделей / проверка ключа ----------
@@ -467,6 +534,8 @@ def is_vision(provider, model):
         return any(k in l for k in ("gpt-4o", "gpt-4.1", "gpt-5"))
     if provider == "anthropic":
         return True
+    if provider == "ollama" and re.search(r"gemma3n|gemma3:(?:1b|270m)", l):
+        return False                        # младшие модели семейства понимают только текст
     if provider in ("xai", "deepseek", "sambanova", "nvidia", "together", "fireworks", "huggingface", "ollama"):
         return any(k in l for k in _VISION_HINTS)
     return False
@@ -499,18 +568,28 @@ def ensure_models(entry):
     """Сверяет модели ключа со списком сервиса, при необходимости заменяет. -> (изменено, список)."""
     models = list_models(entry)
     p = PROVIDERS[entry["provider"]]
+    if not models:                          # пустой список — сбой сервиса, а не повод стирать выбранные модели
+        return False, models
+    local = entry["provider"] == "ollama"
+
+    def missing(name):                      # Ollama: «mistral» — это «mistral:latest»
+        return name not in models and not (local and ":" not in name and name + ":latest" in models)
     changed = False
     cur = entry.get("model") or p["model"]
-    if cur not in models:
+    if missing(cur):
         ranked = rank_models(entry["provider"], models)
         if ranked:
             entry["model"] = ranked[0]
             changed = True
     curv = entry["vision_model"] if "vision_model" in entry else p["vision"]
     if curv:
-        if curv not in models:
+        if missing(curv):
             ranked = rank_models(entry["provider"], models, vision=True)
             entry["vision_model"] = ranked[0] if ranked else ""
+            changed = True
+    elif local:                             # вторую модель сами не назначаем: она заняла бы видеопамять
+        if entry.get("model") and is_vision("ollama", entry["model"]):
+            entry["vision_model"] = entry["model"]
             changed = True
     elif not p["vision"]:
         ranked = rank_models(entry["provider"], models, vision=True)    # у сервиса нет «своей» vision-модели

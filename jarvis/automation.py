@@ -5,13 +5,18 @@ import threading
 import time
 
 from . import providers as P
+from .langs import pick
+from .notes import Note
 
 try:
     from . import winctl
-    _esc = winctl.esc_pressed
+    _esc, _esc_reset = winctl.esc_pressed, winctl.esc_reset
 except Exception:          # не Windows (тесты)
     def _esc():
         return False
+
+    def _esc_reset():
+        pass
 
 SYSTEM = """You control a Windows PC through its screen, mouse and keyboard to complete the user's task.
 Each turn you get a screenshot with a yellow coordinate grid (a line every 100 px, labelled with pixel coordinates),
@@ -46,11 +51,10 @@ def parse_reply(raw):
     try:
         d = json.loads(raw, strict=False)
     except ValueError:
-        m = re.search(r"\{.*\}", raw, re.S)
-        if not m:
+        if "{" not in raw:
             return None
-        try:
-            d = json.loads(m.group(0), strict=False)
+        try:                                # берём первый объект: после него модель иногда дописывает ещё один или текст со скобками
+            d = json.JSONDecoder(strict=False).raw_decode(raw, raw.index("{"))[0]
         except ValueError:
             return None
     return d if isinstance(d, dict) else None
@@ -63,15 +67,42 @@ STUCK = {
     "ru": {"window": "Окно не закрывается после нескольких попыток. Остановился, закройте его вручную.",
            "repeat": "Одно и то же действие повторяется. Остановился.",
            "frozen": "Экран не меняется: окно, похоже, не реагирует. Остановился, чтобы не застрять.",
-           "steps": "Слишком много шагов. Остановился, чтобы не зациклиться."},
+           "steps": "Слишком много шагов. Остановился, чтобы не зациклиться.",
+           "reply": "Модель несколько раз ответила непонятно. Остановился."},
     "en": {"window": "The window will not close after several tries. I stopped, please close it by hand.",
            "repeat": "The same action keeps repeating. I stopped.",
            "frozen": "The screen is not changing, the window seems frozen. I stopped so as not to get stuck.",
-           "steps": "Too many steps. I stopped so as not to loop."},
+           "steps": "Too many steps. I stopped so as not to loop.",
+           "reply": "The model gave several replies I could not use. I stopped."},
     "it": {"window": "La finestra non si chiude dopo vari tentativi. Mi sono fermato, chiudila a mano.",
            "repeat": "La stessa azione si ripete. Mi sono fermato.",
            "frozen": "Lo schermo non cambia, la finestra sembra bloccata. Mi sono fermato per non restare incastrato.",
-           "steps": "Troppi passaggi. Mi sono fermato per non entrare in un ciclo."}}
+           "steps": "Troppi passaggi. Mi sono fermato per non entrare in un ciclo.",
+           "reply": "Il modello ha dato più volte risposte inutilizzabili. Mi sono fermato."}}
+# после этих действий экран обязан измениться; команда, громкость или ожидание могут ничего на нём не поменять
+VISIBLE = ("click", "double_click", "right_click", "press_key", "type_text", "scroll", "drag")
+
+
+def in_thread(fn, halted, poll=0.03):
+    """Долгий вызов в отдельном потоке -> (результат, ""), или (None, причина), как только halted() вернул причину.
+    Сам вызов прервать нельзя: он закончится в фоне, его результат никто не возьмёт."""
+    box, done = {}, threading.Event()
+
+    def work():
+        try:
+            box["out"] = fn()
+        except BaseException as ex:         # в том числе SystemExit: его должен увидеть вызвавший поток
+            box["error"] = ex
+        finally:
+            done.set()
+    threading.Thread(target=work, daemon=True).start()
+    while not done.wait(poll):
+        why = halted()
+        if why:
+            return None, why
+    if "error" in box:
+        raise box["error"]
+    return box["out"], ""
 
 
 def _near(a, b, d=30):
@@ -100,99 +131,145 @@ class Automator:
         self.stop_evt.set()
 
     def _aborted(self):
-        try:
-            return self.stop_evt.is_set() or self.abort_check()
-        except Exception:
-            return self.stop_evt.is_set()
+        return self.stop_evt.is_set()
+
+    def _watch(self, end):
+        """Следит за Esc всё время работы: короткое нажатие длится около 80 мс и между шагами осталось бы незамеченным."""
+        while not end.is_set():
+            try:
+                if self.abort_check():
+                    self.stop_evt.set()
+                    return
+            except Exception:
+                pass
+            end.wait(0.03)
 
     def _sleep(self, sec):
-        end = time.time() + sec
-        while time.time() < end:
-            if self._aborted():
-                return
-            time.sleep(0.1)
+        self.stop_evt.wait(sec)
 
-    @staticmethod
-    def _small(b64):
-        """Уменьшенная копия снимка для сравнения «экран изменился?»."""
+    def _small(self, b64):
+        """Уменьшенный кадр для сравнения «экран изменился?». Лучше кадр от Toolbox: на нём нет сетки и курсора."""
+        frame = getattr(self.tools, "frame", None)
+        if frame:
+            return frame
         import base64
         import io
         from PIL import Image
-        im = Image.open(io.BytesIO(base64.b64decode(b64))).convert("L").resize((48, 27))
-        return list(im.tobytes())
+        from .tools import small_frame
+        return small_frame(Image.open(io.BytesIO(base64.b64decode(b64))))
 
     @staticmethod
     def _same(a, b):
-        return a is not None and b is not None and sum(abs(x - y) for x, y in zip(a, b)) / len(a) < 1.5
+        """Среднее по кадру не годится: галочка меняет сотую долю процента точек. Считаем сами изменившиеся точки."""
+        if not a or not b or len(a) != len(b):
+            return False
+        diff = [abs(x - y) for x, y in zip(a, b)]
+        return sum(d > 12 for d in diff) < 2 and sum(diff) / len(diff) < 1.5
 
     def run(self, task, seconds):
-        """Возвращает (статус, текст). Статусы: done | timeout | stuck | stopped | limit | error."""
+        """Возвращает (статус, текст). Статусы: done | timeout | stuck | stopped | limit | error.
+        Прошлую остановку (stop_evt) сбрасывает тот, кто запускает задачу: иначе «стоп» до старта потока потерялся бы."""
         seconds = max(10, min(3600, int(seconds)))
-        deadline = time.time() + seconds
-        self.stop_evt.clear()
+        deadline = time.monotonic() + seconds       # не зависит от перевода часов
+
+        def halted():
+            return "stopped" if self._aborted() else "timeout" if time.monotonic() >= deadline else ""
+        if self.abort_check is _esc:
+            try:
+                _esc_reset()                        # Esc, нажатый до начала, к этой задаче не относится
+            except Exception:
+                pass
+        end = threading.Event()
+        watcher = threading.Thread(target=self._watch, args=(end,), name="esc_watch", daemon=True)
+        watcher.start()
         self.tools.auto_mode = True
-        log, prev_small, unchanged, repeats, last_sig, close_streak, last_act = [], None, 0, 0, None, 0, {}
-        why = STUCK.get(self.cfg.data.get("ui_lang", "ru"), STUCK["en"])
-        step = 0
+        self.tools.halt = halted                    # действия и вопросы тоже видят «стоп» и конец времени
         try:
-            while True:
-                if self._aborted():
-                    return "stopped", ""
-                if time.time() >= deadline:
-                    return "timeout", ""
-                if step >= 200:
-                    return "limit", why["steps"]
-                step += 1
-                self.emit(("status", "thinking"))
-                res, img = self.tools.run({"type": "screenshot"})
-                if not img:
-                    return "error", res
-                small = self._small(img)
-                unchanged = unchanged + 1 if (log and self._same(small, prev_small)) else 0
-                prev_small = small
-                if unchanged >= 3:
-                    return "stuck", why["frozen"]
-                iw, ih = self.tools.shot[4], self.tools.shot[5]
-                recent = "\n".join(f"{i}. {x}" for i, x in enumerate(log[-8:], max(1, len(log) - 7))) or "(none yet)"
-                text = (f"<task>{task}</task>\nTime left: {int(deadline - time.time())} s. "
-                        f"Screenshot size: {iw}x{ih} px.\nPrevious actions:\n{recent}")
-                try:
-                    _, raw = self.router.chat([{"role": "system", "content": SYSTEM},
-                                               {"role": "user", "content": text}], image=img)
-                except P.ProviderError as ex:
-                    return "error", str(ex)
-                if self._aborted():
-                    return "stopped", ""
-                reply = parse_reply(raw)
-                if not reply:
-                    log.append("(model reply was not valid JSON)")
-                    continue
-                say = str(reply.get("say") or "").strip()
-                if say:
-                    self.emit(("assistant", say))
-                if reply.get("done"):
-                    return "done", say
-                if reply.get("give_up"):
-                    return "stuck", say
-                action = reply.get("action")
-                if not isinstance(action, dict) or not action.get("type"):
-                    log.append("(no action in reply)")
-                    continue
-                sig = json.dumps(action, sort_keys=True, ensure_ascii=False)
-                repeats = repeats + 1 if sig == last_sig else 0
-                last_sig = sig
-                if repeats >= 2:
-                    return "stuck", why["window" if _is_close(action) else "repeat"]
-                # клики в разные места — обычная работа; «не закрывается» — это клавиши закрытия или клики в одну точку
-                same_spot = action.get("type") == "press_key" or _near(action, last_act)
-                close_streak = (close_streak + 1 if same_spot else 1) if _is_close(action) else 0
-                last_act = action
-                if close_streak >= 4:
-                    return "stuck", why["window"]
-                self.emit(("tool", f"▶ {step}. {sig[:160]}  (осталось {max(0, int(deadline - time.time()))} с)"))
-                out, _ = self.tools.run(action)
-                self.emit(("tool", "  ↳ " + out[:160]))
-                log.append(f"{action.get('type')} {sig[:100]} -> {out[:70]}")
-                self._sleep(2.0 if action.get("type") in ("launch_app", "open_url", "run_command") else 0.7)
+            return self._run(task, deadline, halted)
         finally:
+            end.set()
+            watcher.join(1)
             self.tools.auto_mode = False
+            self.tools.halt = None
+            self.stop_evt.clear()                   # остановка относилась к этой задаче, следующей она не помешает
+
+    def _run(self, task, deadline, halted):
+        log, frames, unchanged, repeats, last_sig, close_streak, last_act, bad = [], [], 0, 0, None, 0, {}, 0
+        lang = self.cfg.data.get("ui_lang", "ru")
+        why = {k: pick("auto." + k, {c: t[k] for c, t in STUCK.items()}, lang) for k in STUCK["en"]}
+        acted = ""                                  # действие, выполненное на прошлом шаге
+        step = 0
+        while True:
+            if halted():
+                return halted(), ""
+            if step >= 200:
+                return "limit", why["steps"]
+            step += 1
+            self.emit(("status", "thinking"))
+            res, img = self.tools.run({"type": "screenshot"})
+            if halted():
+                return halted(), ""
+            if not img:
+                return "error", res
+            small = self._small(img)
+            # сравниваем с несколькими прошлыми кадрами: мигающий курсор ввода чередует два одинаковых вида
+            still = bool(acted) and any(self._same(small, f) for f in frames)
+            frames = (frames + [small])[-4:]
+            if acted in VISIBLE:
+                unchanged = unchanged + 1 if still else 0
+            elif not still:
+                unchanged = 0
+            acted = ""
+            if unchanged >= 3:
+                return "stuck", why["frozen"]
+            iw, ih = self.tools.shot[4], self.tools.shot[5]
+            recent = "\n".join(f"{i}. {x}" for i, x in enumerate(log[-8:], max(1, len(log) - 7))) or "(none yet)"
+            text = (f"<task>{task}</task>\nTime left: {max(0, int(deadline - time.monotonic()))} s. "
+                    f"Screenshot size: {iw}x{ih} px.\nPrevious actions:\n{recent}")
+            messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": text}]
+            try:
+                got, stop = in_thread(lambda: self.router.chat(messages, image=img), halted)
+            except P.ProviderError as ex:
+                return "error", str(ex)
+            stop = stop or halted()
+            if stop:
+                return stop, ""
+            reply = parse_reply(got[1])
+            usable = reply and (reply.get("done") or reply.get("give_up")
+                                or isinstance(reply.get("action"), dict) and reply["action"].get("type"))
+            bad = 0 if usable else bad + 1
+            if bad >= 4:
+                return "error", why["reply"]
+            if not reply:
+                log.append("(model reply was not valid JSON)")
+                continue
+            say = str(reply.get("say") or "").strip()
+            if say:
+                self.emit(("assistant", say))
+            if reply.get("done"):
+                return "done", say
+            if reply.get("give_up"):
+                return "stuck", say
+            action = reply.get("action")
+            if not isinstance(action, dict) or not action.get("type"):
+                log.append("(no action in reply)")
+                continue
+            sig = json.dumps(action, sort_keys=True, ensure_ascii=False)
+            # повтор — признак зависания, только если экран от него не меняется: «вниз» десять раз подряд — обычная работа
+            repeats = repeats + 1 if sig == last_sig and still else 0
+            last_sig = sig
+            if repeats >= (10 if action.get("type") == "wait" else 2):
+                return "stuck", why["window" if _is_close(action) else "repeat"]
+            # клики в разные места — обычная работа; «не закрывается» — это клавиши закрытия или клики в одну точку
+            same_spot = still and (action.get("type") == "press_key" or _near(action, last_act))
+            close_streak = (close_streak + 1 if same_spot else 1) if _is_close(action) else 0
+            last_act = action
+            if close_streak >= 4:
+                return "stuck", why["window"]
+            left = max(0, int(deadline - time.monotonic()))
+            self.emit(("tool", Note(f"▶ {step}. {sig[:160]}  (осталось {left} с)", step="start", action=action, n=step)))
+            out, _ = self.tools.run(action)
+            acted = str(action.get("type"))
+            self.emit(("tool", Note("  ↳ " + out[:160], step="end", result=out)))
+            log.append(f"{action.get('type')} {sig[:100]} -> {out[:1500 if action.get('type') == 'run_command' else 70]}")      # окно команды скрыто: её вывод модель видит только здесь
+            self._sleep(2.0 if action.get("type") in ("launch_app", "open_url", "run_command") else 0.7)
