@@ -504,3 +504,14 @@ T["it"].update({
     "priv_local_ok": "Il registro delle azioni resta su questo PC: commands.log.",
     "priv_local_none": "Per tenere tutto su questo PC attiva «Solo in locale» e «Riconoscimento vocale su questo PC» (scheda Chiavi) e la voce «Windows (offline)» (scheda Voce).",
     "priv_log": "«Ascolta sempre» è disattivato di default. Quando è attivo, ogni frase sentita viene inviata al riconoscimento per trovare la parola di attivazione. Con il riconoscimento su questo PC la voce resta qui."})
+
+# ---------- маскот Pear9 ----------
+T["ru"].update({
+    "pet_on": "Маскот Pear9 на рабочем столе",
+    "pet_hint": "Щелчок — реакция, двойной щелчок — танец, перетащить — поднять и отпустить, правая кнопка — уложить спать или разбудить. Если залезла на курсор: щёлкните где угодно или резко подёргайте мышью."})
+T["en"].update({
+    "pet_on": "Pear9 desktop mascot",
+    "pet_hint": "Click for a reaction, double-click to dance, drag to pick it up and drop it, right-click to put it to sleep or wake it. If it climbs onto the pointer: click anywhere or shake the mouse."})
+T["it"].update({
+    "pet_on": "Mascotte Pear9 sul desktop",
+    "pet_hint": "Clic per una reazione, doppio clic per ballare, trascina per sollevarla e lasciarla, clic destro per farla dormire o svegliarla. Se sale sul puntatore: fai clic ovunque o scuoti il mouse."})

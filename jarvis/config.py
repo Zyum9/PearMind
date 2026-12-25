@@ -54,6 +54,7 @@ DEFAULTS = {
     "app_name": "PearMind",       # название, которое видно в окне и работает как слово активации
     "ui_orb": "auto",             # анимация «кружка»: auto (по стилю) или любой из orbs.CHOICES
     "ui_theme": "jarvis",         # стиль: любой из themes.THEME_ORDER
+    "pet_enabled": True,          # маскот Pear9 на рабочем столе
     "allow_screen": True,
     "confirm_screen": False,    # спрашивать перед каждым снимком экрана
     "confirm_commands": "risky",  # risky | always
