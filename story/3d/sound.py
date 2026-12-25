@@ -4,24 +4,46 @@ import numpy as np
 from scipy.signal import butter, sosfilt, fftconvolve
 SR = 44100; S = json.load(open('script.json', encoding='utf-8')); rng = np.random.default_rng(4)
 def filt(x, f, kind, o=2): return sosfilt(butter(o, f, kind, fs=SR, output='sos'), x)
+sys.path.insert(0, 'voice'); from key import key
+# Voice: Qwen3-TTS takes in voice/takes, made once here and committed, so the workflow uses exactly the voice that was checked.
+clean = lambda l: l.replace('*', '')
+LINES = [clean(l) for s in S['scenes'] for l in s['lines']]; PIPER = os.environ.get('VOICE') == 'piper'
+if not PIPER:
+    todo = [l for l in dict.fromkeys(LINES) if not os.path.exists(f'voice/takes/{key(l)}.flac')]
+    if todo:
+        if not os.path.exists('voice/venv/bin/python'): sys.exit('No voice takes for: ' + ' | '.join(todo) + '\nRun: sh voice/setup.sh && python3 sound.py, then commit voice/takes')
+        subprocess.run(['voice/venv/bin/python', 'voice/make.py'], input=json.dumps(todo).encode(), check=True)
+    keep = {key(l) for l in LINES}
+    for f in os.listdir('voice/takes'):
+        if f.split('.')[0] not in keep: os.remove('voice/takes/' + f)
+# Swearing is spoken in full, captions hide the middle letters
+BAD = re.compile(r'^(?:на|по|о|за|вы|у|от|до|пере|при|про|раз|рас|ни|съ|объ|въ|изъ|разъ|отъ|подъ|долбо)?(?:ху[йяеёию]|пизд|бля(?:д|т|$)|[её]б(?:а|о|у|и|л|н|т|ш|$))', re.I)
+def mask(w):
+    m = re.match(r'(\W*)([\w-]+)(.*)', w, re.S)
+    if not m or not BAD.match(m[2]): return w
+    c = m[2]; return m[1] + (c[0] + '•' * (len(c) - 2) + c[-1] if len(c) > 2 else c) + m[3]
 def say(text, n):
-    f = f'build/v{n}.wav'
-    subprocess.run([sys.executable, '-m', 'piper', '-m', S['voice'], '--length-scale', str(S.get('speed', 1)), '-f', f], input=text.encode(), check=True, stderr=subprocess.DEVNULL)
+    """voice samples, and word start times (seconds) when Whisper heard the same number of words"""
+    f = f'build/v{n}.wav' if PIPER else f'voice/takes/{key(text)}.flac'; ws = None
+    if PIPER: subprocess.run([sys.executable, '-m', 'piper', '-m', S['voice'], '--length-scale', str(S.get('speed', 1)), '-f', f], input=text.encode(), check=True, stderr=subprocess.DEVNULL)
+    else:
+        q = json.load(open(f[:-5] + '.json', encoding='utf-8'))['words']
+        if len(q) == len(text.split()): ws = [t for _, t in q]
     raw = subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', f, '-ar', str(SR), '-ac', '1', '-f', 's16le', '-'], capture_output=True, check=True).stdout
-    x = np.frombuffer(raw, '<i2') / 32768.; on = np.where(np.abs(x) > .012)[0]; x = x[max(0, on[0] - 900):on[-1] + 3000].copy()
+    x = np.frombuffer(raw, '<i2') / 32768.; on = np.where(np.abs(x) > .012)[0]; cut = max(0, on[0] - 900); x = x[cut:on[-1] + 3000].copy()
     x = filt(x, 75, 'high'); x += .35 * filt(x, 170, 'low', 1) + .22 * filt(x, 3500, 'high', 1)      # warmth and clarity
-    x /= np.sqrt(np.mean(x[np.abs(x) > .02] ** 2)) + 1e-9; x = np.tanh(x * .19 * 1.9) / 1.9 * 1.25; k = 300; x[:k] *= np.linspace(0, 1, k); x[-k:] *= np.linspace(1, 0, k); return x
+    x /= np.sqrt(np.mean(x[np.abs(x) > .02] ** 2)) + 1e-9; x = np.tanh(x * .19 * 1.9) / 1.9 * 1.25; k = 300; x[:k] *= np.linspace(0, 1, k); x[-k:] *= np.linspace(1, 0, k); return x, ws and [max(0, t - cut / SR) for t in ws]
 os.makedirs('build', exist_ok=True)
 at = 0.; tl = []; voice = []; n = 0
 for i, s in enumerate(S['scenes']):
     t = s.get('lead', .12 if i == 0 else .28); words = []
     for line in s['lines']:
-        x = say(line.replace('*', ''), n); n += 1; d = len(x) / SR; voice.append((at + t, x))
+        x, at_w = say(clean(line), n); n += 1; d = len(x) / SR; voice.append((at + t, x))
         ws = []; on = False
         for w in line.split():
-            a = on or w.startswith('*'); on = a and not re.search(r'\*\W*$', w[1:] if w.startswith('*') else w); ws.append([w.replace('*', ''), a])
+            a = on or w.startswith('*'); on = a and not re.search(r'\*\W*$', w[1:] if w.startswith('*') else w); ws.append([mask(clean(w)), a])
         cost = [len(w) + 1.5 + (3 if re.search(r'[.,?!:]$', w) else 0) for w, _ in ws]; cost[-1] -= 3; c = 0
-        for (w, a), k in zip(ws, cost): words.append({'w': w, 'hot': a, 't': round(t + d * c / sum(cost), 3), 'line': n}); c += k
+        for j, ((w, a), k) in enumerate(zip(ws, cost)): words.append({'w': w, 'hot': a, 't': round(t + (min(at_w[j], d) if at_w and j else 0 if at_w else d * c / sum(cost)), 3), 'line': n}); c += k
         t += d + .22
     dur = round((t - .22 + s['tail']) * 30) / 30; tl.append({'id': s['id'], 'start': round(at, 4), 'dur': dur, 'words': words}); at += dur
 json.dump({'number': S['number'], 'title': S['title'], 'total': at, 'scenes': tl}, open('timeline.json', 'w'), ensure_ascii=False, indent=1)
