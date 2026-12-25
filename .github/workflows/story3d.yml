@@ -1,0 +1,74 @@
+name: story3d
+on:
+  push:
+    branches: [media]
+    paths: ['story/3d/script.json', 'story/3d/*.js', 'story/3d/film.mjs', 'story/3d/sound.py', '.github/workflows/story3d.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: story3d
+  cancel-in-progress: true
+defaults:
+  run:
+    working-directory: story/3d
+jobs:
+  sound:
+    runs-on: ubuntu-24.04
+    outputs:
+      ids: ${{ steps.ids.outputs.ids }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: pip install piper-tts numpy scipy
+      - run: python -m piper.download_voices $(python -c "import json;print(json.load(open('script.json'))['voice'])")
+      - run: python sound.py
+      - id: ids
+        run: python -c "import json;print('ids='+json.dumps([s['id'] for s in json.load(open('timeline.json'))['scenes']]))" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with: { name: sound, path: "story/3d/timeline.json\nstory/3d/audio.wav" }
+  scene:
+    needs: sound
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      matrix:
+        id: ${{ fromJSON(needs.sound.outputs.ids) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with: { name: sound, path: story/3d }
+      - run: node film.mjs full ${{ matrix.id }}
+      - uses: actions/upload-artifact@v4
+        with: { name: "scene-${{ matrix.id }}", path: "story/3d/build/${{ matrix.id }}.mp4", compression-level: 0 }
+  join:
+    needs: scene
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with: { name: sound, path: story/3d }
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'scene-*', merge-multiple: true, path: story/3d/build }
+      - run: node film.mjs join
+      - name: Publish file to the media-out branch (keeps only the latest episode)
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          n=$(python3 -c "import json;print(int(json.load(open('script.json'))['number']))")
+          mkdir out && cp episode.mp4 "out/ep$n.mp4" && cd out
+          git init -q -b media-out
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git add . && git commit -qm "Episode $n"
+          git push -f "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY" media-out

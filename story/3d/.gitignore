@@ -1,0 +1,9 @@
+node_modules
+build/
+*.onnx
+*.onnx.json
+audio.wav
+page.js
+episode.mp4
+stills.jpg
+__pycache__/
