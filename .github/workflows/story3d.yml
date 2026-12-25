@@ -2,7 +2,7 @@ name: story3d
 on:
   push:
     branches: [media]
-    paths: ['story/3d/script.json', 'story/3d/*.js', 'story/3d/film.mjs', 'story/3d/sound.py', '.github/workflows/story3d.yml']
+    paths: ['story/3d/script.json', 'story/3d/*.js', 'story/3d/film.mjs', 'story/3d/sound.py', 'story/3d/voice/takes/**', '.github/workflows/story3d.yml']
   workflow_dispatch:
 permissions:
   contents: write
@@ -22,8 +22,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
-      - run: pip install piper-tts numpy scipy
-      - run: python -m piper.download_voices $(python -c "import json;print(json.load(open('script.json'))['voice'])")
+      - run: pip install numpy scipy
       - run: python sound.py
       - id: ids
         run: python -c "import json;print('ids='+json.dumps([s['id'] for s in json.load(open('timeline.json'))['scenes']]))" >> "$GITHUB_OUTPUT"
