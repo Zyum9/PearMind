@@ -26,6 +26,7 @@ from .personas import PERSONAS
 from .themes import THEME_ORDER, palette
 from . import themes as TH
 from . import orbs, skin, sysinfo
+from .petwin import PetWindow
 from .voice import LEVEL
 from .voice import VOICES_EN, VOICES_IT, VOICES_RU
 
@@ -453,6 +454,7 @@ class App(tk.Tk):
         install_edit_helpers(self)
         self.bind_all("<MouseWheel>", self.on_wheel)
         self.unbind_class("TCombobox", "<MouseWheel>")     # колесо над списком не должно менять настройку
+        self.pet_win = None
         self.build()
         self.after(100, self.poll)
         threading.Thread(target=self._heal, daemon=True).start()
@@ -460,6 +462,7 @@ class App(tk.Tk):
             self.assistant.set_always_listen(True)
         self.protocol("WM_DELETE_WINDOW", self.on_close)
         self.after(700, self.startup_check)
+        self.after(900, self.apply_pet)
         if self.cfg.data.get("local_mode"):
             threading.Thread(target=self._warm_local, daemon=True).start()
 
@@ -713,7 +716,8 @@ class App(tk.Tk):
                 pass
         self.loops = {}
         for w in self.winfo_children():
-            w.destroy()
+            if w is not self.pet_win:       # маскот живёт своей жизнью при смене стиля и языка
+                w.destroy()
         self.grid_rowconfigure(1, weight=1)
         self.grid_columnconfigure(1, weight=1)
         self.build_top()
@@ -1867,8 +1871,35 @@ class App(tk.Tk):
         self.v_auto = tk.BooleanVar(value=AUTOSTART.exists() or AUTOSTART_OLD.exists())
         self.check(g, self.tr("autostart"), self.v_auto).grid(row=r, column=0, columnspan=2, sticky="w", pady=4)
         r += 1
+        self.v_pet = tk.BooleanVar(value=c.get("pet_enabled", True))
+        self.check(g, self.tr("pet_on"), self.v_pet, command=self.toggle_pet).grid(row=r, column=0, columnspan=2,
+                                                                                  sticky="w", pady=(4, 0))
+        r += 1
+        tk.Label(g, text=self.tr("pet_hint"), bg=PANEL, fg=DIM, font=(FAM, 9), anchor="w", justify="left",
+                 wraplength=px(640)).grid(row=r, column=0, columnspan=2, sticky="w", pady=(0, 4))
+        r += 1
         hud_button(g, cap(self.tr("open_log")), self.open_log).grid(row=r, column=0, sticky="w", pady=12)
         self.tidy(g)
+
+    # ---------- маскот Pear9 ----------
+    def toggle_pet(self):
+        """Выключатель действует сразу, кнопка «Сохранить» не нужна."""
+        self.cfg.data["pet_enabled"] = self.v_pet.get()
+        self.cfg.save()
+        self.apply_pet()
+
+    def apply_pet(self):
+        want = self.cfg.data.get("pet_enabled", True) and sys.platform == "win32"
+        if want and self.pet_win is None:
+            try:
+                self.pet_win = PetWindow(self, S)
+                self.pet_win.suspend(self.assistant.auto_running)
+            except Exception:                       # без маскота помощник всё равно должен работать
+                traceback.print_exc()
+                self.pet_win = None
+        elif not want and self.pet_win is not None:
+            self.pet_win.destroy()
+            self.pet_win = None
 
     def open_log(self):
         LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
@@ -1900,6 +1931,7 @@ class App(tk.Tk):
             c["local_chat_model"], c["local_vision_model"] = self.v_lchat.get().strip(), self.v_lvis.get().strip()
             if c["local_chat_model"] and any(e.get("provider") == "ollama" for e in c["keys"]):
                 L.ensure_entry(c, c["local_chat_model"], c["local_vision_model"])
+        c["pet_enabled"] = self.v_pet.get()
         c["allow_screen"] = self.v_screen.get()
         c["confirm_screen"] = self.v_cscreen.get()
         c["confirm_commands"] = self.cc_map.get(self.v_cc.get(), "risky")
@@ -2039,8 +2071,12 @@ class App(tk.Tk):
         elif kind == "call":
             self.after(1, payload)
         elif kind == "auto_start":
+            if self.pet_win:
+                self.pet_win.suspend(True)
             self.iconify()
         elif kind == "auto_end":
+            if self.pet_win:
+                self.pet_win.suspend(False)
             self.deiconify()
             self.lift()
         elif kind == "mic_off":
