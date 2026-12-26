@@ -1,21 +1,19 @@
 {
-  "number": 29,
-  "title": "Ты упоротый",
-  "voice": "ru_RU-dmitri-medium",
-  "speed": 1.06,
+  "number": 30,
+  "title": "Третьи сутки",
   "scenes": [
-    {"id": "eyes",    "music": "play",   "lines": ["Ты *упоротый*.", "И с тобой говорит *холодильник*."], "tail": 0.35, "sfx": [[0.0, "hit"], [1.3, "whoosh"]]},
-    {"id": "cold",    "music": "play",   "lines": ["*Закрой* дверь, говорит. Мне *дует*."], "tail": 0.35, "sfx": [[0, "wind"]]},
-    {"id": "sorry",   "music": "play",   "lines": ["Ты *извиняешься* и закрываешь."], "tail": 0.4, "sfx": [[1.5, "hit"]]},
-    {"id": "water",   "music": "tense",  "lines": ["Так, *блядь*. Просто попью *воды*."], "tail": 0.35, "sfx": [[0, "steps"]]},
-    {"id": "glass",   "music": "wonder", "lines": ["А в стакане плавает твой *сосед*."], "tail": 0.4, "sfx": [[0.1, "splash"], [0.9, "chime"]]},
-    {"id": "resort",  "music": "play",   "lines": ["И спрашивает, когда тут *завтрак*."], "tail": 0.45, "sfx": [[0.2, "splash"]]},
-    {"id": "cat",     "music": "tense",  "lines": ["Дальше *кот*. Сидит, считает твою *квартплату*."], "tail": 0.35, "sfx": [[0, "whoosh"]]},
-    {"id": "nocat",   "music": "tense",  "lines": ["*Пиздец*. У тебя же *нет* кота."], "tail": 0.55, "sfx": [[0, "hit"]]},
-    {"id": "bed",     "music": "tense",  "lines": ["Ты идёшь *спать*.", "А в кровати уже лежишь *ты*."], "tail": 0.45, "sfx": [[0, "steps"], [1.6, "hit"]]},
-    {"id": "move",    "music": "play",   "lines": ["*Подвинься*, говорит. И ты *ложишься* рядом."], "tail": 0.45, "sfx": [[0.2, "whoosh"]]},
-    {"id": "morning", "music": "warm",   "lines": ["Утром глаза *нормальные*.", "Ну всё, вроде *отпустило*."], "tail": 0.35, "sfx": [[0, "birds"], [0.2, "chime"]]},
-    {"id": "back",    "music": "tense",  "lines": ["И тут *холодильник*: ну что, *полегчало*?"], "tail": 0.6, "sfx": [[0, "hit"], [2.2, "hit"]]},
-    {"id": "ask",     "music": "end",    "lines": ["А с тобой кто ночью *разговаривал*?"], "tail": 1.2, "sfx": [[1.6, "chime"]]}
+    {"id": "chair", "music": "chase", "lines": ["На тебя *орёт* твой *стул*!"], "tail": 0.25, "sfx": [[0, "hit"], [0.05, "squeak"]]},
+    {"id": "yell", "music": "chase", "lines": ["[chair] *Слезь*, *блядь*! Я тебе *жопу* третьи сутки держу!"], "tail": 0.25, "sfx": [[0, "squeak"], [1.5, "squeak"]]},
+    {"id": "eyes", "music": "groove", "lines": ["А ты и правда *не спал*.", "Глаза, конечно, *пиздец*."], "tail": 0.3, "sfx": [[0, "whoosh"], [2.2, "boing"]]},
+    {"id": "mouse", "music": "groove", "lines": ["Даже *мышка* психанула: забрала одеяло и *съебалась*!"], "tail": 0.3, "sfx": [[0.4, "steps"], [2.7, "whoosh"]]},
+    {"id": "draft", "music": "groove", "lines": ["Из окна *дует*.", "[yell] Ты орёшь: *PearMind*, закрой *окно*!"], "tail": 0.2, "sfx": [[0, "wind"]]},
+    {"id": "promo", "music": "bright", "lines": ["А он такой:", "[pear] *Закрыл*! Все *сорок*!"], "tail": 0.9, "sfx": [[0, "wind"], [0.85, "pops"], [1.6, "logo"]]},
+    {"id": "sheep", "music": "chase", "lines": ["А в настоящее окно лезет *овца*.", "Злая, *сука*!"], "tail": 0.6, "sfx": [[0, "wind"], [2.3, "hit"], [2.95, "baa"]]},
+    {"id": "jump", "music": "groove", "lines": ["[sheep] Я три ночи через забор *прыгаю*!"], "tail": 0.2, "sfx": [[0.79, "boing"], [1.74, "boing"]]},
+    {"id": "angry", "music": "chase", "lines": ["[sheep] *Хули* ты меня не *считаешь*?!"], "tail": 0.6, "sfx": [[0, "hit"], [1.5, "baa"]]},
+    {"id": "count", "music": "sleepy", "lines": ["[sleepy] Ты считаешь: *одна*...", "[sleepy] *Две*...", "[sleepy] *Три*..."], "tail": 0.5, "sfx": [[0.75, "boing"], [2.25, "boing"], [3.15, "boing"]], "pause": 0.5},
+    {"id": "out", "music": "sleepy", "lines": ["И *всё*. Вырубило прямо на *овце*."], "tail": 0.5, "sfx": [[0, "birds"], [0.3, "snore"]]},
+    {"id": "hush", "music": "sleepy", "lines": ["А стул всем шепчет:", "[whisper] *Тихо*, *блядь*! Уснул."], "tail": 0.45, "sfx": [[0, "birds"], [0.1, "squeak"]]},
+    {"id": "ask", "music": "groove", "lines": ["А ты сегодня во сколько *ляжешь*?"], "tail": 1.6, "sfx": [[1.9, "logo"]]}
   ]
 }
