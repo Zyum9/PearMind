@@ -307,3 +307,53 @@ export function rain(n, size, { col = '#bfe0ff', speed = 7, seed = 41 } = {}) { 
   o.tick(0); return o;
 }
 export function mug(col = '#f4f0e6') { const g = new THREE.Group(); cyl(.085, .075, .16, 10, col, 0, 0, 0, g); cyl(.072, .072, .012, 10, '#5a3424', 0, .08, 0, g); mesh(new THREE.TorusGeometry(.05, .014, 5, 10), mat(col), .095, 0, 0, g); return g; }
+
+// ---------- episode 29: red eyes, a talking fridge, a cat with bills ----------
+export function redEyes(p) { // big eyes with whites, veins and heavy lids. Use p.stone(face, t, { lid: 0 open .. 1 shut, red: 0..1 }) instead of setFace
+  const lidM = mat(C(p.o.skin || '#f2b48c').multiplyScalar(.9)), W = C('#fffaf2'), R = C('#ffb9ae'), parts = [];
+  for (const { g, s } of p.face.eyes) {
+    const pu = new THREE.Group(); [...g.children].forEach(o => pu.add(o)); pu.scale.set(.86, .74, 1); pu.position.z = .008; g.add(pu);
+    const wm = new THREE.MeshStandardMaterial({ color: W, roughness: .3, emissive: '#ffd8d0', emissiveIntensity: .22 }), w = mesh(new THREE.SphereGeometry(1, 20, 14), wm, 0, 0, 0, g); w.scale.set(.096, .1, .02); w.castShadow = false;
+    const vm = new THREE.MeshBasicMaterial({ color: '#c8102a' }), vs = new THREE.Group(); g.add(vs);
+    for (let i = 0; i < 13; i++) { const a = i / 13 * 6.283 + .3, r0 = .072, v = new THREE.Mesh(new THREE.BoxGeometry(.04 + (i % 3) * .01, .0085, .003), vm); v.position.set(Math.cos(a) * r0, Math.sin(a) * r0 * 1.04, .0155); v.rotation.z = a + (i % 2 ? .35 : -.3); vs.add(v); }
+    const bag = mesh(new THREE.TorusGeometry(.099, .014, 6, 24), new THREE.MeshStandardMaterial({ color: '#d8142e', roughness: .5, emissive: '#d8142e', emissiveIntensity: .35 }), 0, 0, .001, g); bag.castShadow = false;
+    const lid = mesh(new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), lidM, 0, 0, 0, g); lid.castShadow = false;
+    parts.push({ g, s, pu, wm, vs, lid, bag });
+  }
+  p.stone = (m, t, { lid = .5, red = 1 } = {}) => { p.setFace({ ...m, lookX: 0, lookY: 0 }, 1.5 - (p.o.seed || 1) * 1.37); const bt = ((t + 1.6) % 3.3) - .1; lid = lerp(lid, .97, bt < .1 && bt > -.1 ? 1 - Math.abs(bt / .1) : 0); for (const { pu, wm, vs, lid: l, bag } of parts) { bag.visible = red > .25; pu.position.x = clamp(m.lookX || 0, -1, 1) * .036; pu.position.y = clamp(m.lookY || 0, -1, 1) * .034 - .01; wm.color.copy(W).lerp(R, red); vs.visible = red > .25; const y = .1 - .2 * clamp(lid, 0, .97); l.position.y = y; l.scale.set(.104, Math.max(.004, .112 - y), .036); l.visible = lid > .04; } return p; };
+  return p;
+}
+export class Fridge extends THREE.Group { // front faces +z, 1.04 wide, 2.2 high; door(k) opens the lower door to the right
+  constructor({ col = '#7fe0c4', seed = 5 } = {}) {
+    super(); this.o = { seed }; const b = this.body = new THREE.Group(); this.add(b); const m = mat(col, { roughness: .42 }), d = mat(C(col).multiplyScalar(.7), { roughness: .5 }), ch = mat('#e9eef2', { roughness: .25, metalness: .6 }), inn = mat('#f2ffff', { emissive: '#cfeeff', emissiveIntensity: .55 });
+    for (const x of [-1, 1]) { box(.07, 2.1, .8, m, x * .485, 1.15, 0, b); box(.16, .1, .16, '#3a3048', x * .36, .05, .2, b); } box(1.04, 2.1, .06, d, 0, 1.15, -.38, b); box(1.04, .07, .8, m, 0, 2.18, 0, b); box(1.04, .07, .8, m, 0, .13, 0, b); box(.94, .86, .7, m, 0, 1.75, 0, b);
+    box(.88, 1.12, .02, inn, 0, .74, -.33, b); for (const x of [-1, 1]) box(.02, 1.12, .64, inn, x * .44, .74, -.02, b); for (const y of [.52, .92]) box(.88, .025, .6, mat('#bfe8f5', { roughness: .2 }), 0, y, -.03, b);
+    const food = new THREE.Group(); b.add(food); cyl(.09, .1, .26, 8, '#ff6b5e', -.27, .66, 0, food); cyl(.05, .05, .07, 8, '#fff6ea', -.27, .82, 0, food); box(.17, .27, .15, '#fffaf0', .02, .67, .02, food); box(.172, .1, .152, '#5d8df0', .02, .66, .02, food); ico(.1, 1, '#ffb13c', .27, .62, .05, food); ico(.08, 1, '#8bd34a', -.28, 1.01, .05, food); const cz = mesh(new THREE.CylinderGeometry(.17, .17, .12, 3), '#ffd23f', .12, .99, .02, food); cz.rotation.y = .5; ico(.11, 1, '#5fae5a', -.2, .27, .05, food); cyl(.1, .13, .16, 9, '#c98d5a', .2, .26, .05, food);
+    const up = this.up = new THREE.Group(); b.add(up); box(1.0, .88, .1, m, 0, 1.75, .41, up); box(.05, .34, .06, ch, -.42, 1.62, .49, up);
+    const dr = this.dr = new THREE.Group(); dr.position.set(.5, .74, .37); b.add(dr); box(1.0, 1.1, .1, m, -.5, 0, .04, dr); box(.86, .96, .03, inn, -.5, 0, -.02, dr); box(.05, .42, .06, ch, -.92, .2, .12, dr); for (const [x, y, c] of [[-.3, .3, '#ff5d73'], [-.52, .12, '#ffd23f'], [-.24, -.05, '#5d8df0']]) box(.11, .11, .03, c, x, y, .1, dr).rotation.z = x * 2;
+    const l = this.lamp = new THREE.PointLight('#d8f4ff', 0, 5, 1.4); l.position.set(-.1, .95, .5); b.add(l);
+    const hd = this.head = new THREE.Group(); hd.position.set(.04, 1.8, .4); hd.scale.set(1.3, 1.3, .32); b.add(hd); this.face = null; this.buildFace(hd, col, '#25504a'); hd.children.forEach(o => { if (Math.abs(o.position.z - HZ - .012) < 1e-4) o.visible = false; }); hd.traverse(o => { o.castShadow = false; });
+  }
+  door(k) { this.dr.rotation.y = k * 1.9; this.lamp.intensity = 5 * clamp(k * 2); return this; }
+}
+Fridge.prototype.buildFace = Person.prototype.buildFace; Fridge.prototype.setFace = Person.prototype.setFace;
+export class Cat extends THREE.Group { // sits facing +z, about .95 high
+  constructor({ col = '#8b8fb0', seed = 8 } = {}) {
+    super(); this.o = { seed }; const m = mat(col), w = mat('#fbf3ea'), dk = mat(C(col).multiplyScalar(.68)); const b = ico(.27, 2, m, 0, .27, -.03, this); b.scale.set(.95, 1.1, .85); const ch = ico(.18, 2, w, 0, .3, .1, this); ch.scale.set(.85, 1.15, .7);
+    for (const s of [-1, 1]) { const f = ico(.085, 1, w, s * .15, .06, .2, this); f.scale.z = 1.5; }
+    this.arms = [-1, 1].map(s => { const g = new THREE.Group(); g.position.set(s * .19, .42, .06); this.add(g); cyl(.05, .055, .22, 7, m, 0, -.11, 0, g); ico(.065, 1, w, 0, -.24, 0, g); return g; });
+    const tl = this.tail = new THREE.Group(); tl.position.set(.2, .12, -.15); this.add(tl); let p = tl; this.tl = []; for (let i = 0; i < 5; i++) { const g = new THREE.Group(); if (i) g.position.y = .13; p.add(g); cyl(.045, .05, .15, 7, i % 2 ? dk : m, 0, .07, 0, g); this.tl.push(g); p = g; }
+    const hd = this.head = new THREE.Group(); hd.position.set(0, .74, .04); this.add(hd); const sk = new THREE.Group(); sk.scale.setScalar(.88); hd.add(sk); const hg = new THREE.IcosahedronGeometry(1, 3); hg.scale(HX, HY * .92, HZ); mesh(hg, m, 0, 0, 0, sk);
+    for (const s of [-1, 1]) { const e = mesh(new THREE.ConeGeometry(.13, .24, 4), m, s * .2, .33, -.02, sk); e.rotation.z = -s * .25; const q = mesh(new THREE.ConeGeometry(.075, .15, 4), '#ff9fb0', s * .2, .32, .045, sk); q.rotation.z = -s * .25; const mz = ico(.085, 1, w, s * .055, -.105, HZ - .035, sk); mz.scale.set(1, .75, .5); for (let i = 0; i < 3; i++) { const h = box(.2, .006, .006, '#fff6ea', s * .27, -.08 - i * .035, .26, sk); h.rotation.set(0, -s * .5, s * (.12 - i * .13)); } const st = box(.03, .1, .02, dk, s * .07, .27, .2, sk); st.rotation.x = -.6; }
+    const st = box(.03, .12, .02, dk, 0, .28, .2, sk); st.rotation.x = -.6;
+    this.face = null; this.buildFace(sk, '#ff8fa0', '#3a3a58'); this.face.mo.position.z = .035; this.face.to.position.z = .035; sk.children.forEach(o => { if (Math.abs(o.position.z - HZ - .012) < 1e-4) { o.position.z += .03; o.scale.setScalar(.8); } });
+    for (const s of [-1, 1]) { const r = mesh(new THREE.TorusGeometry(.1, .014, 5, 14), mat('#d8543f'), s * .13, 0, .345, sk); r.rotation.y = s * .28; } box(.06, .018, .015, '#d8543f', 0, .015, .372, sk);
+    const kn = box(.07, .06, .05, '#d8543f', 0, .47, .235, this); void kn; const ti = box(.085, .22, .025, '#d8543f', 0, .33, .245, this); ti.rotation.x = -.05;
+  }
+  wag(t) { this.tl.forEach((g, i) => { g.rotation.z = -.3 + Math.sin(t * 2.4 - i * .6) * .22 + (i === 0 ? -.5 : 0); }); return this; }
+}
+Cat.prototype.buildFace = Person.prototype.buildFace; Cat.prototype.setFace = Person.prototype.setFace;
+export function tumbler(r = .5, h = 1.2, level = .72) { // big glass of water, bottom at y=0; g.top = water height
+  const g = new THREE.Group(), gm = new THREE.MeshStandardMaterial({ color: '#dff6ff', roughness: .08, transparent: true, opacity: .2, side: THREE.DoubleSide, depthWrite: false, emissive: '#8fd0ff', emissiveIntensity: .25 });
+  const w = mesh(new THREE.CylinderGeometry(r * .93, r * .8, h * level - .08, 24), new THREE.MeshStandardMaterial({ color: '#4fc0ea', roughness: .1, transparent: true, opacity: .42, depthWrite: false, emissive: '#1a78b0', emissiveIntensity: .35 }), 0, h * level / 2 + .04, 0, g); const o = mesh(new THREE.CylinderGeometry(r, r * .84, h, 24, 1, true), gm, 0, h / 2, 0, g); const rm = mesh(new THREE.TorusGeometry(r, .018, 6, 28), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .1, emissive: '#bfe8ff', emissiveIntensity: .5 }), 0, h, 0, g); rm.rotation.x = Math.PI / 2; const bt = cyl(r * .84, r * .8, .08, 24, new THREE.MeshStandardMaterial({ color: '#e8faff', roughness: .1, transparent: true, opacity: .55 }), 0, .04, 0, g); [w, o, rm, bt].forEach(q => { q.castShadow = false; }); w.renderOrder = 6; o.renderOrder = 7; g.top = h * level; return g;
+}

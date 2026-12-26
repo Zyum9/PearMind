@@ -1,0 +1,21 @@
+{
+  "number": 29,
+  "title": "Ты упоротый",
+  "voice": "ru_RU-dmitri-medium",
+  "speed": 1.06,
+  "scenes": [
+    {"id": "eyes",    "music": "play",   "lines": ["Ты *упоротый*.", "И с тобой говорит *холодильник*."], "tail": 0.35, "sfx": [[0.0, "hit"], [1.3, "whoosh"]]},
+    {"id": "cold",    "music": "play",   "lines": ["*Закрой* дверь, говорит. Мне *дует*."], "tail": 0.35, "sfx": [[0, "wind"]]},
+    {"id": "sorry",   "music": "play",   "lines": ["Ты *извиняешься* и закрываешь."], "tail": 0.4, "sfx": [[1.5, "hit"]]},
+    {"id": "water",   "music": "tense",  "lines": ["Так, *блядь*. Просто попью *воды*."], "tail": 0.35, "sfx": [[0, "steps"]]},
+    {"id": "glass",   "music": "wonder", "lines": ["А в стакане плавает твой *сосед*."], "tail": 0.4, "sfx": [[0.1, "splash"], [0.9, "chime"]]},
+    {"id": "resort",  "music": "play",   "lines": ["И спрашивает, когда тут *завтрак*."], "tail": 0.45, "sfx": [[0.2, "splash"]]},
+    {"id": "cat",     "music": "tense",  "lines": ["Дальше *кот*. Сидит, считает твою *квартплату*."], "tail": 0.35, "sfx": [[0, "whoosh"]]},
+    {"id": "nocat",   "music": "tense",  "lines": ["*Пиздец*. У тебя же *нет* кота."], "tail": 0.55, "sfx": [[0, "hit"]]},
+    {"id": "bed",     "music": "tense",  "lines": ["Ты идёшь *спать*.", "А в кровати уже лежишь *ты*."], "tail": 0.45, "sfx": [[0, "steps"], [1.6, "hit"]]},
+    {"id": "move",    "music": "play",   "lines": ["*Подвинься*, говорит. И ты *ложишься* рядом."], "tail": 0.45, "sfx": [[0.2, "whoosh"]]},
+    {"id": "morning", "music": "warm",   "lines": ["Утром глаза *нормальные*.", "Ну всё, вроде *отпустило*."], "tail": 0.35, "sfx": [[0, "birds"], [0.2, "chime"]]},
+    {"id": "back",    "music": "tense",  "lines": ["И тут *холодильник*: ну что, *полегчало*?"], "tail": 0.6, "sfx": [[0, "hit"], [2.2, "hit"]]},
+    {"id": "ask",     "music": "end",    "lines": ["А с тобой кто ночью *разговаривал*?"], "tail": 1.2, "sfx": [[1.6, "chime"]]}
+  ]
+}
