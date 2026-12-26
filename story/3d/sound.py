@@ -85,6 +85,14 @@ def sfx(name, d):
         x = np.zeros(int(SR * d))
         for k in np.arange(.15, d - .15, 1 / 1.7): w = filt(noise(.12), [500, 2600], 'band') * np.exp(-np.arange(int(SR * .12)) / SR * 45); i = int(k * SR); w = w[:len(x) - i]; x[i:i + len(w)] += w * .16
         return x
+    if name == 'splash':
+        u = np.arange(int(SR * .9)) / SR; x = filt(noise(.9), [700, 5200], 'band')[:len(u)] * (np.exp(-u * 7) + .4 * np.exp(-((u - .25) / .08) ** 2)) * np.minimum(1, u / .012) * .16
+        for k in (.18, .3, .46, .6): v = np.arange(int(SR * .06)) / SR; i = int(k * SR); x[i:i + len(v)] += np.sin(2 * np.pi * (500 * v + 5000 * v * v)) * np.sin(np.pi * v / .06) * .07
+        return x
+    if name == 'knock':
+        x = np.zeros(int(SR * 1.0))
+        for k in (.02, .24, .46): v = np.arange(int(SR * .16)) / SR; i = int(k * SR); x[i:i + len(v)] += (np.sin(2 * np.pi * 150 * v) + .5 * np.sin(2 * np.pi * 410 * v)) * np.exp(-v * 38) * .42
+        return x
     if name == 'birds':
         x = np.zeros(int(SR * d))
         for k in np.arange(.3, d - .4, .75):

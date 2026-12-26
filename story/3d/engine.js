@@ -234,3 +234,48 @@ export const camera = (fov = 38) => new THREE.PerspectiveCamera(fov, 9 / 16, .2,
 export function shot(cam, t, from, to, k, { hand = .02, roll = 0, fov } = {}) { // from/to: [posVec, targetVec]; handheld motion added
   const e = ease(k), p = from[0].clone().lerp(to[0], e), q = from[1].clone().lerp(to[1], e); p.add(V(wob(t * .7, 1) * hand, wob(t * .8, 4) * hand, 0)); q.add(V(wob(t * .6, 7) * hand, wob(t * .75, 9) * hand, 0)); cam.position.copy(p); cam.lookAt(q); if (roll) cam.rotateZ(roll); if (fov) cam.fov = fov; }
 export function holdLantern(person, lan, scene) { person.updateMatrixWorld(true); const p = person.fR.localToWorld(V(0, -person.fR.userData.L - .28, .02)); lan.position.copy(scene ? scene.worldToLocal(p) : p); lan.rotation.y = person.rotation.y; }
+
+// ---------- episode 27: a talking moon and her bath ----------
+pose.phone = t => ({ aL: .62, aR: .62, zL: -.12, zR: -.12, eL: 1.45, eR: 1.45, wL: -.3, wR: -.3, hx: .42, lean: .12 });
+pose.carry = t => ({ aL: .72, aR: .72, zL: .12, zR: .12, eL: .75, eR: .75, wL: -.18, wR: -.18 });
+pose.cheer = (t, s = 0) => ({ zL: 2.45 + Math.sin(t * 8 + s) * .25, zR: 2.45 - Math.sin(t * 8 + s) * .25, eL: .35, eR: .35, y: Math.abs(Math.sin(t * 6 + s)) * .06, hx: -.25 });
+
+export class Moon extends THREE.Group { // same face rig as Person, radius r
+  constructor(r = .42, seed = 3) {
+    super(); this.o = { seed }; this.r = r; const k = this.core = new THREE.Group(); this.add(k); k.scale.setScalar(r / .34);
+    this.skin = mat('#ffedbc', { emissive: '#ffcf6e', emissiveIntensity: .42 }); this.pit = mat('#e6c98e', { emissive: '#e0a850', emissiveIntensity: .34 });
+    const g = new THREE.IcosahedronGeometry(1, 3); g.scale(HX, HY, HZ); mesh(g, this.skin, 0, 0, 0, k).castShadow = false;
+    for (const [x, y, z, s] of [[-.21, .22, 1, .055], [.24, .18, 1, .038], [.28, -.15, 1, .032], [-.27, -.13, 1, .045], [.07, .28, 1, .032], [.1, .05, -1, .09], [-.15, -.1, -1, .06], [-.1, .2, -1, .07]]) { const q = surf(x, y); q.z *= z; const c = ico(s, 1, this.pit, q.x, q.y, q.z, k); c.lookAt(q.clone().multiplyScalar(2)); c.scale.z = .22; c.castShadow = false; }
+    this.face = null; this.buildFace(k, '#f6d59a', '#b0793a'); k.traverse(o => { o.castShadow = false; });
+    this.lamp = new THREE.PointLight('#ffd58a', 3, 7, 1.5); this.add(this.lamp);
+  }
+  shine(k, light = 3) { const dull = C('#8f93ad'), a = clamp(k); this.skin.color.copy(dull).lerp(C('#ffedbc'), a); this.pit.color.copy(C('#6f7290')).lerp(C('#e6c98e'), a); this.skin.emissive.set('#ffcf6e'); this.pit.emissive.set('#e0a850'); this.skin.emissiveIntensity = .03 + .39 * k; this.pit.emissiveIntensity = .02 + .32 * k; this.lamp.intensity = light * k; return this; }
+}
+Moon.prototype.buildFace = Person.prototype.buildFace; Moon.prototype.setFace = Person.prototype.setFace;
+
+const rrect = (w, d, r, path = new THREE.Shape()) => { const x = w / 2, y = d / 2; path.moveTo(-x + r, -y); path.lineTo(x - r, -y); path.quadraticCurveTo(x, -y, x, -y + r); path.lineTo(x, y - r); path.quadraticCurveTo(x, y, x - r, y); path.lineTo(-x + r, y); path.quadraticCurveTo(-x, y, -x, y - r); path.lineTo(-x, -y + r); path.quadraticCurveTo(-x, -y, -x + r, -y); return path; };
+function ring(w, d, r, t, h, m, y, p) { const s = rrect(w, d, r); s.holes.push(rrect(w - t * 2, d - t * 2, Math.max(.04, r - t), new THREE.Path())); const g = new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false, curveSegments: 6 }); g.rotateX(-Math.PI / 2); return mesh(g, m, 0, y, 0, p); }
+export function bathtub({ w = 1.7, d = 1.0 } = {}) { // water level .5; tick(t) moves foam and duck
+  const g = new THREE.Group(), white = mat('#f7f1e8', { roughness: .35 }), r = rng(31);
+  ring(w, d, .34, .09, .5, white, .13, g); ring(w + .1, d + .1, .38, .17, .06, mat('#ffffff', { roughness: .25 }), .62, g); box(w - .16, .05, d - .16, white, 0, .16, 0, g);
+  for (const x of [-1, 1]) for (const z of [-1, 1]) ico(.09, 1, mat('#d9a441', { roughness: .35, metalness: .5 }), x * (w / 2 - .2), .08, z * (d / 2 - .16), g);
+  const wg = new THREE.ShapeGeometry(rrect(w - .17, d - .17, .26), 6); wg.rotateX(-Math.PI / 2); const water = mesh(wg, mat('#69c7d8', { roughness: .12, transparent: true, opacity: .82, emissive: '#1d6b7c', emissiveIntensity: .25 }), 0, .53, 0, g); water.castShadow = false;
+  const foam = mat('#ffffff', { roughness: .5, emissive: '#a9cfe0', emissiveIntensity: .18 }), F = [];
+  for (let i = 0; i < 64; i++) { const a = r() * 6.283, x = Math.cos(a) * (w / 2 - .17) * (.82 + r() * .18), z = Math.sin(a) * (d / 2 - .16) * (.8 + r() * .2); const s = .03 + r() * .055; const q = ico(s, 1, foam, x, .545 + r() * .03, z, g); q.castShadow = false; F.push([q, q.position.y, r() * 6]); }
+  const duck = new THREE.Group(), ym = mat('#ffd23f', { roughness: .4 }); const bd = ico(.11, 1, ym, 0, 0, 0, duck); bd.scale.set(1, .75, 1.25); ico(.072, 1, ym, 0, .12, .07, duck); const bk = mesh(new THREE.ConeGeometry(.032, .07, 6), '#ff8a3c', 0, .11, .155, duck); bk.rotation.x = Math.PI / 2; for (const s of [-1, 1]) ico(.012, 1, '#1d1420', s * .035, .14, .128, duck); duck.position.set(w / 2 - .28, .6, .14); duck.rotation.y = -.5; g.add(duck);
+  const tap = mat('#cfd6dd', { roughness: .25, metalness: .7 }); const tg = g.tap = new THREE.Group(); g.add(tg); cyl(.035, .045, .42, 8, tap, -w / 2 - .02, .86, -.1, tg); const sp = cyl(.03, .03, .2, 8, tap, -w / 2 + .07, 1.06, -.1, tg); sp.rotation.z = Math.PI / 2; ico(.055, 1, tap, -w / 2 - .02, 1.1, -.1, tg);
+  g.duck = duck; g.tick = t => { F.forEach(([q, y, p]) => { q.position.y = y + Math.sin(t * 2.6 + p) * .012; }); duck.position.y = .59 + Math.sin(t * 3.1) * .022; duck.rotation.z = Math.sin(t * 2.3) * .12; }; g.tick(0); return g;
+}
+export function splash(n = 60, { col = '#bfefff', size = .024, radius = .42, up = 2.2, out = .9, seed = 17 } = {}) { // tick(t, t0): one burst starting at t0
+  const o = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(size, 0), mat(col, { emissive: col, emissiveIntensity: .45, roughness: .15 }), n), r = rng(seed), d = [...Array(n)].map(() => [r(), r(), r(), r()]), M = new THREE.Matrix4(); o.frustumCulled = false;
+  o.tick = (t, t0 = 0) => { d.forEach(([a, b, c, e], i) => { const u = t - t0 - e * .12, an = a * 6.283, v = out * (.35 + b); const y = up * (.45 + c * .75) * u - 4.2 * u * u; const s = u > 0 && y > -.25 ? (.5 + e) : 0; M.makeScale(s, s * 1.4, s).setPosition(Math.cos(an) * (radius + v * Math.max(0, u)), y, Math.sin(an) * (radius * .6 + v * .5 * Math.max(0, u))); o.setMatrixAt(i, M); }); o.instanceMatrix.needsUpdate = true; };
+  o.tick(-9); return o;
+}
+export function drips(n = 14, r0 = .42, seed = 23) { // water falling off a ball of radius r0 centred at the origin
+  const o = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.018, 0), mat('#c8f1ff', { emissive: '#7fd4ff', emissiveIntensity: .5 }), n), r = rng(seed), d = [...Array(n)].map(() => [r(), r(), r()]), M = new THREE.Matrix4(); o.frustumCulled = false;
+  o.tick = t => { d.forEach(([a, b, c], i) => { const u = (t * (.8 + b * .5) + c) % 1, side = i % 2 ? 1 : -1, x = side * r0 * (.55 + a * .45), y = r0 * .1 - u * u * .75, s = Math.sin(Math.PI * Math.min(1, u * 1.4)); M.makeScale(s, s * 1.8, s).setPosition(x, y, Math.sqrt(Math.max(0, r0 * r0 - x * x)) * .75); o.setMatrixAt(i, M); }); o.instanceMatrix.needsUpdate = true; };
+  o.tick(0); return o;
+}
+export function basin(r = .36) { const g = new THREE.Group(), m = mat('#e8604c', { roughness: .4, side: THREE.DoubleSide }); mesh(new THREE.CylinderGeometry(r, r * .76, r * .55, 14, 1, true), m, 0, 0, 0, g); mesh(new THREE.TorusGeometry(r, r * .07, 6, 16), m, 0, r * .275, 0, g).rotation.x = Math.PI / 2; cyl(r * .76, r * .76, .02, 14, m, 0, -r * .27, 0, g); const w = cyl(r * .9, r * .84, .02, 14, mat('#69c7d8', { emissive: '#1d6b7c', emissiveIntensity: .3 }), 0, r * .15, 0, g); w.castShadow = false; return g; }
+export function phone() { const g = new THREE.Group(); box(.11, .19, .018, '#241d33', 0, 0, 0, g); const s = box(.095, .17, .006, glow('#9fd8ff', 1.5), 0, 0, -.012, g); s.castShadow = false; return g; }
+export function skyRing(r = 3, col = '#c9d6ff') { const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: C(col).multiplyScalar(1.25), fog: false }); for (let i = 0; i < 22; i++) { const a = i / 22 * 6.283, q = new THREE.Mesh(new THREE.BoxGeometry(r * .15, r * .035, r * .02), m); q.position.set(Math.cos(a) * r, Math.sin(a) * r, 0); q.rotation.z = a + Math.PI / 2; g.add(q); } return g; }
