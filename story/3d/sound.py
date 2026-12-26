@@ -93,6 +93,15 @@ def sfx(name, d):
         x = np.zeros(int(SR * 1.0))
         for k in (.02, .24, .46): v = np.arange(int(SR * .16)) / SR; i = int(k * SR); x[i:i + len(v)] += (np.sin(2 * np.pi * 150 * v) + .5 * np.sin(2 * np.pi * 410 * v)) * np.exp(-v * 38) * .42
         return x
+    if name == 'gallop':
+        x = np.zeros(int(SR * d))
+        for k in np.arange(.02, d - .2, .36):
+            for o, g in ((0, 1), (.11, .7)): v = np.arange(int(SR * .12)) / SR; i = int((k + o) * SR); w = np.sin(2 * np.pi * (95 * v - 180 * v * v)) * np.exp(-v * 40) * .22 * g; w = w[:max(0, len(x) - i)]; x[i:i + len(w)] += w
+        return x
+    if name == 'skid':
+        u = np.arange(int(SR * .7)) / SR; return (filt(noise(.7), [900, 3800], 'band')[:len(u)] * .12 + np.sin(2 * np.pi * (900 * u - 320 * u * u)) * .03) * np.minimum(1, u / .02) * np.exp(-u * 4)
+    if name == 'rain':
+        x = filt(noise(d), [1200, 7000], 'band'); u = np.arange(len(x)) / SR; return x * np.minimum(1, u / .3) * np.minimum(1, (d - u) / .3) * .035
     if name == 'birds':
         x = np.zeros(int(SR * d))
         for k in np.arange(.3, d - .4, .75):

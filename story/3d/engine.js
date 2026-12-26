@@ -279,3 +279,31 @@ export function drips(n = 14, r0 = .42, seed = 23) { // water falling off a ball
 export function basin(r = .36) { const g = new THREE.Group(), m = mat('#e8604c', { roughness: .4, side: THREE.DoubleSide }); mesh(new THREE.CylinderGeometry(r, r * .76, r * .55, 14, 1, true), m, 0, 0, 0, g); mesh(new THREE.TorusGeometry(r, r * .07, 6, 16), m, 0, r * .275, 0, g).rotation.x = Math.PI / 2; cyl(r * .76, r * .76, .02, 14, m, 0, -r * .27, 0, g); const w = cyl(r * .9, r * .84, .02, 14, mat('#69c7d8', { emissive: '#1d6b7c', emissiveIntensity: .3 }), 0, r * .15, 0, g); w.castShadow = false; return g; }
 export function phone() { const g = new THREE.Group(); box(.11, .19, .018, '#241d33', 0, 0, 0, g); const s = box(.095, .17, .006, glow('#9fd8ff', 1.5), 0, 0, -.012, g); s.castShadow = false; return g; }
 export function skyRing(r = 3, col = '#c9d6ff') { const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: C(col).multiplyScalar(1.25), fog: false }); for (let i = 0; i < 22; i++) { const a = i / 22 * 6.283, q = new THREE.Mesh(new THREE.BoxGeometry(r * .15, r * .035, r * .02), m); q.position.set(Math.cos(a) * r, Math.sin(a) * r, 0); q.rotation.z = a + Math.PI / 2; g.add(q); } return g; }
+
+// ---------- episode 28: a runaway sofa ----------
+export class Sofa extends THREE.Group { // front faces +z, seat top y≈.84; riders go into .body
+  constructor({ col = '#e8743a', seed = 11 } = {}) {
+    super(); this.o = { seed }; const stand = new THREE.Group(); stand.position.y = .17; this.add(stand); const b = this.body = new THREE.Group(); stand.add(b); // body.position.y stays 0 at rest
+    const m = mat(col, { roughness: .95 }), d = mat(C(col).multiplyScalar(.72), { roughness: .95 }), l = mat(C(col).lerp(C('#ffd9a0'), .28), { roughness: .95 }), wood = mat('#c98d5a'), toe = mat('#f2c27a');
+    box(2.0, .44, .92, m, 0, .48, 0, b);
+    this.cush = [-1, 1].map(s => box(.9, .15, .7, l, s * .46, .77, .1, b));
+    const back = box(2.0, .72, .24, d, 0, 1.02, -.36, b); back.rotation.x = -.08;
+    for (const s of [-1, 1]) { const c = box(.88, .5, .16, m, s * .46, 1.1, -.22, b); c.rotation.x = -.14; }
+    for (const s of [-1, 1]) { box(.22, .62, .94, d, s * 1.07, .62, 0, b); const r = cyl(.15, .15, .98, 9, m, s * 1.09, .95, 0, b); r.rotation.x = Math.PI / 2; ico(.085, 1, l, s * 1.09, .95, .5, b); }
+    const patch = box(.24, .22, .02, '#4fb8a8', -.7, .42, .465, b); patch.rotation.z = .2;
+    this.legs = [[-.85, .3], [.85, .3], [-.85, -.3], [.85, -.3]].map(([x, z]) => { const g = new THREE.Group(); g.position.set(x, .49, z); this.add(g); cyl(.1, .065, .44, 7, wood, 0, -.22, 0, g); ico(.13, 1, toe, 0, -.43, .05, g).scale.set(1.05, .6, 1.45); return g; });
+    const hd = this.head = new THREE.Group(); hd.position.set(.37, .52, .39); hd.scale.set(1.55, 1.55, .4); b.add(hd);
+    this.face = null; this.buildFace(hd, col, '#4a2418'); hd.children.forEach(o => { if (Math.abs(o.position.z - HZ - .012) < 1e-4) o.visible = false; }); hd.traverse(o => { o.castShadow = false; });
+  }
+  gait(t, k = 1, f = 8.6) { // k: 0 standing .. 1 gallop
+    const p = t * f; this.legs.forEach((g, i) => { const ph = i < 2 ? 0 : Math.PI * .8; g.rotation.x = Math.sin(p + ph + (i % 2) * .7) * 1.0 * k; g.position.y = .49 + Math.max(0, Math.cos(p + ph + (i % 2) * .7)) * .1 * k; });
+    this.body.position.y = Math.abs(Math.sin(p)) * .1 * k; this.body.rotation.x = Math.sin(p + .6) * .055 * k; this.body.rotation.z = Math.sin(p * .5) * .03 * k; return this; }
+}
+Sofa.prototype.buildFace = Person.prototype.buildFace; Sofa.prototype.setFace = Person.prototype.setFace;
+
+export function rain(n, size, { col = '#bfe0ff', speed = 7, seed = 41 } = {}) { // falling streaks in a box [w, h, d] standing on y=0
+  const o = new THREE.InstancedMesh(new THREE.BoxGeometry(.006, .17, .006), new THREE.MeshBasicMaterial({ color: C(col).multiplyScalar(.95), transparent: true, opacity: .42, depthWrite: false }), n), r = rng(seed), d = [...Array(n)].map(() => [r(), r(), r(), r()]), M = new THREE.Matrix4(); o.frustumCulled = false;
+  o.tick = t => { d.forEach(([a, b, c, e], i) => { const y = (((b - t * speed * (.8 + e * .4) / size[1]) % 1) + 1) % 1; M.makeTranslation((a - .5) * size[0], y * size[1], (c - .5) * size[2]); o.setMatrixAt(i, M); }); o.instanceMatrix.needsUpdate = true; };
+  o.tick(0); return o;
+}
+export function mug(col = '#f4f0e6') { const g = new THREE.Group(); cyl(.085, .075, .16, 10, col, 0, 0, 0, g); cyl(.072, .072, .012, 10, '#5a3424', 0, .08, 0, g); mesh(new THREE.TorusGeometry(.05, .014, 5, 10), mat(col), .095, 0, 0, g); return g; }

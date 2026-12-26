@@ -1,251 +1,226 @@
-// Episode 27: the moon is sitting in your bathtub. Each scene: build() -> { scene, cam, draw(t, dur, line) -> look }.
+// Episode 28: your sofa runs away. Each scene: build() -> { scene, cam, draw(t, dur, line) -> look }.
 import * as E from './engine.js';
-const { THREE, V, C, Person, Moon, pose, mood, mix, mixMood, add, seg, ease, lerp, clamp, back, rng, wob, shot } = E;
+const { THREE, V, C, Person, Sofa, pose, mood, mix, mixMood, add, seg, ease, lerp, clamp, back, rng, wob, shot } = E;
 
-const HERO = { top: '#7f6bd6', pants: '#3f93a0', hair: '#2e2036', skin: '#eeb28c', shoes: '#ffd166', size: 1.04, seed: 9 };
-const OLD = { top: '#c05a6a', pants: '#54506e', hair: '#e2ddd8', style: 'grey', skin: '#f0bd98', glasses: 1, scarf: '#ffd166', seed: 3 };
-const FOLK = [OLD,
-  { top: '#4db6a0', pants: '#4a4470', hair: '#8a3f2c', style: 'long', skin: '#e9a67c', seed: 12 },
-  { top: '#e8a13c', pants: '#2e4560', hair: '#1f1a24', skin: '#9a6444', size: 1.08, seed: 6 },
-  { top: '#e86f9a', pants: '#404a72', hair: '#e2b45c', style: 'long', skin: '#f5c7a5', seed: 5, size: .95 },
-  { top: '#6f9fe0', pants: '#5b3f3a', hair: '#3a2a20', style: 'bald', skin: '#c98e68', seed: 14 },
-  { top: '#8bc34a', pants: '#33364f', hair: '#2a1d1a', style: 'long', skin: '#8f5a3c', seed: 16 }];
+const HERO = { top: '#3fae8f', pants: '#5566a8', hair: '#b8562a', skin: '#efb591', shoes: '#ff5d73', size: 1.04, seed: 21 };
+const KID = { top: '#ffd166', pants: '#4f8fc0', hair: '#c4622d', skin: '#f3bd9a', shoes: '#ff5d73', size: .66, seed: 21 };
+const SOFA = '#d95c3c';
 
 const person = (s, o, x = 0, z = 0, ry = 0) => { const p = new Person(o).at(x, z, ry); s.add(p); return p; };
-const moonAt = (s, r, x, y, z) => { const m = new Moon(r); m.position.set(x, y, z); s.add(m); return m; };
-const bob = (m, t, y, a = .022) => { m.position.y = y + Math.sin(t * 3.1 + 1) * a; m.rotation.z = Math.sin(t * 2.2) * .05; };
-const GRUMPY = { smile: -.75, brow: -.2, tilt: -.45, open: .72 };
-const PEEVED = { smile: -.55, brow: -.3, tilt: -.5, open: .5, lookX: .5 };
+// striped socks instead of shoes
+function socks(p) { for (const sh of [p.sL, p.sR]) { sh.children.forEach(o => { if (o.isMesh && o.position.y < -.2) o.visible = false; }); for (let i = 0; i < 4; i++) E.cyl(.088, .088, .036, 9, i % 2 ? '#ff5d73' : '#fff6ea', 0, -.09 - i * .036, 0, sh); E.ico(.085, 1, '#ff5d73', 0, -.228, .015, sh); const toe = E.ico(.078, 1, '#fff6ea', 0, -.233, .085, sh); toe.scale.set(1, .85, 1.25); E.ico(.052, 1, '#ff5d73', 0, -.233, .165, sh); } return p; }
+function sofa(s, x = 0, y = 0, z = 0, ry = 0) { const f = new Sofa({ col: SOFA }); f.position.set(x, y, z); f.rotation.y = ry; s.add(f); return f; }
+function rider(f, x = -.55, z = .3) { const h = socks(new Person(HERO)); h.position.set(x, .39, z); f.body.add(h); return h; }
+const RIDE = { lL: 1.5, lR: 1.5, kL: 1.15, kR: 1.15, oL: .22, oR: .22, lean: -.08 };
+const DETERMINED = { smile: -.35, brow: -.25, tilt: -.55, open: 1.05, mouth: .5 };
+const HURT = { smile: -.8, brow: .1, tilt: .65, open: .7, lookX: -.6, lookY: .3 };
 
-function towel(r) { // turban on top of the moon
-  const g = new THREE.Group(), m = E.mat('#ff8fa8', { roughness: .95 }), w = E.mat('#fff0f3', { roughness: .95 });
-  const a = E.mesh(new THREE.TorusGeometry(r * .66, r * .2, 6, 14), m, 0, r * .7, -r * .06, g); a.rotation.x = Math.PI / 2 - .18;
-  const d = E.ico(r * .58, 1, m, 0, r * .86, -r * .12, g); d.scale.y = .62;
-  const c = E.mesh(new THREE.ConeGeometry(r * .3, r * .6, 7), m, r * .12, r * 1.24, -r * .14, g); c.rotation.z = -.55;
-  const b = E.mesh(new THREE.TorusGeometry(r * .665, r * .045, 4, 14), w, 0, r * .73, -r * .06, g); b.rotation.x = Math.PI / 2 - .18; b.scale.setScalar(1.22);
-  return g;
+// ---------- the night avenue ----------
+function street({ top = '#06182e', mid = '#135a6e', low = '#e0707c', fog = '#2b5a70', warm = 1, seed = 4 } = {}) {
+  const s = new THREE.Scene(), cam = E.camera(50), r = rng(seed);
+  const sk = E.sky(top, mid, low, { sun: V(-.3, .12, -1), sunCol: '#ffb08a', disc: 1.1, stars: 1.1, glowK: .5 }); s.add(sk);
+  const g = new THREE.Group(); E.box(5.6, .2, 120, '#3d4262', 0, -.11, -40, g); for (const x of [-4.3, 4.3]) { E.box(3, .26, 120, '#8b7f9e', x, -.09, -40, g); E.box(.14, .3, 120, '#cfc0c8', x > 0 ? 2.82 : -2.82, -.07, -40, g); } s.add(E.bake(g, .02));
+  const L = 56, Z0 = -46, items = [], put = (o, x, z) => { o.position.set(x, o.position.y, z); s.add(o); items.push({ o, z }); };
+  for (let i = 0; i < 18; i++) { const d = new THREE.Group(); const b = E.box(.12, .02, 1.3, E.glow('#ffe6a8', .9), 0, .012, 0, d); b.castShadow = false; put(d, 0, Z0 + i * L / 18); }
+  const walls = ['#c98ea6', '#7fa9c4', '#d9a878', '#87b7a4', '#a78fc8', '#c4807a'];
+  for (const k of [-1, 1]) for (let i = 0; i < 8; i++) { const q = E.house({ w: 4 + r(), h: 2.6 + r() * 2, d: 2.4, wall: walls[(i * 2 + (k > 0 ? 1 : 0)) % 6], roof: ['#4f4a86', '#8a4a66', '#34607a'][i % 3], lit: .7, seed: i * 2 + k + seed, floors: 2 }); q.rotation.y = -k * Math.PI / 2; put(q, k * (5.6 + r() * .5), Z0 + i * L / 8 + (k > 0 ? 2.5 : 0)); }
+  for (let i = 0; i < 8; i++) { const k = i % 2 ? 1 : -1, l = E.lamp(1); if (i < 6) { const p = new THREE.PointLight('#ffb45c', 9, 8, 1.6); p.position.set(-k * .35, 2.6, .3); l.add(p); } put(l, k * 2.65, Z0 + 20 + i * 4.6); }
+  E.sunLight(s, V(-.55, .8, .6), '#b9c6ff', 1.9, { target: V(0, 0, 0), area: 8 }); E.ambient(s, '#8fb6f0', '#8a5a70', 1.3); E.rimLight(s, V(.8, 1.0, 4), '#ffd6bc', 1.35 * warm); E.rimLight(s, V(-2, 2, -4), '#ff8fb0', 1.6);
+  const wind = E.rain(60, [7, 4, 8], { col: '#d8f0ff', speed: 0 }); wind.rotation.x = Math.PI / 2; s.add(wind);
+  const tick = (t, dist) => { sk.u.time.value = t; for (const { o, z } of items) o.position.z = (((z - dist - Z0) % L) + L) % L + Z0; wind.position.set(0, 4 - ((t * 9) % 2), 1.6); };
+  return { s, cam, tick };
 }
+const STREET = { fog: '#2b5a70', fogSun: '#ff9a8a', fogD: .022, fogH: .03, skyFog: .35, sun: V(-.3, .25, -1), bloom: .22, bloomTh: .85, ex: 1.18, sat: 1.15, lift: '#08182c', vig: .4 };
 
-// ---------- bathroom ----------
-function bathroom({ tubX = 0, moonR = .44 } = {}) {
-  const s = new THREE.Scene(), cam = E.camera(40), g = new THREE.Group(), r = rng(8); s.background = C('#122b33');
-  E.box(5.4, .2, 5.6, '#8fb8ae', 0, -.12, .6, g);
-  for (let i = 0; i < 12; i++) for (let j = 0; j < 12; j++) E.box(.43, .05, .43, (i + j) % 2 ? '#f0e2c8' : '#d99a7a', -2.47 + i * .45, -.02, -1.4 + j * .45, g);
-  E.box(5.4, 4.4, .1, '#dfeee8', 0, 2.2, -1.42, g); // grout
-  for (let i = 0; i < 14; i++) for (let j = 0; j < 12; j++) E.box(.34, .29, .04, C(j < 5 ? '#3f9d98' : '#86cdbd').multiplyScalar(.93 + r() * .14), -2.34 + i * .36, .15 + j * .31, -1.36, g);
-  for (const x of [-2.45, 2.45]) E.box(.12, 4.4, 5.6, '#5aaea2', x, 2.2, .6, g);
-  E.box(5.4, .09, .06, '#fff2dc', 0, 1.56, -1.32, g);
-  // window with an empty night sky
-  E.box(.86, 1.0, .06, '#fbeeda', .75, 2.42, -1.32, g); E.box(.72, .86, .04, E.glow('#2b3f86', 1), .75, 2.42, -1.285, g); E.box(.04, .86, .03, '#fbeeda', .75, 2.42, -1.26, g); E.box(.72, .04, .03, '#fbeeda', .75, 2.42, -1.26, g);
-  for (const [x, y] of [[.52, 2.7], [.94, 2.58], [.62, 2.2], [1.0, 2.14], [.86, 2.76]]) E.ico(.012, 0, E.glow('#eaf0ff', 2), x, y, -1.255, g);
-  // mirror, shelf, towel rail
-  const mi = E.cyl(.42, .42, .05, 18, '#e0b060', -.85, 2.35, -1.32, g); mi.rotation.x = Math.PI / 2; const mg = E.cyl(.36, .36, .05, 18, E.mat('#bfe4ee', { roughness: .08, metalness: .3, emissive: '#3f6f80', emissiveIntensity: .3 }), -.85, 2.35, -1.3, g); mg.rotation.x = Math.PI / 2;
-  E.box(.8, .05, .2, '#c98d5a', -1.6, 1.82, -1.25, g); ['#ff8a5c', '#ffd166', '#7a6fd0', '#f4f0e6'].forEach((c, i) => { const h = .18 + (i % 3) * .06; E.cyl(.055, .065, h, 8, c, -1.9 + i * .2, 1.85 + h / 2, -1.24, g); E.cyl(.025, .025, .05, 6, '#3a3048', -1.9 + i * .2, 1.87 + h, -1.24, g); });
-  E.box(.7, .04, .04, '#cfd6dd', 1.6, 1.42, -1.27, g); E.box(.46, .7, .05, '#ff8fa8', 1.6, 1.08, -1.24, g); E.box(.47, .08, .06, '#fff0f3', 1.6, .86, -1.235, g);
+// ---------- home ----------
+function room({ wall = '#f6cf8e', floor = '#b9774f', night = false } = {}) {
+  const s = new THREE.Scene(), cam = E.camera(44), g = new THREE.Group(), r = rng(3); s.background = C(night ? '#1b1b42' : '#7a5a50');
+  for (let i = 0; i < 18; i++) E.box(.38, .1, 6, C(floor).multiplyScalar(.85 + r() * .3), -3.2 + i * .39, -.055, 1, g);
+  E.box(7, 4.6, .12, wall, 0, 2.3, -1.35, g); for (let i = 0; i < 16; i++) E.box(.08, 4.6, .02, C(wall).multiplyScalar(.9), -3 + i * .4, 2.3, -1.28, g);
+  E.box(7, .22, .1, '#fbeeda', 0, .11, -1.26, g);
+  // window
+  E.box(1.15, 1.25, .08, '#fbeeda', .65, 2.45, -1.27, g); E.box(1.0, 1.1, .05, E.glow(night ? '#2c468f' : '#aee6ff', night ? 1 : 1.25), .65, 2.45, -1.23, g); E.box(.05, 1.1, .04, '#fbeeda', .65, 2.45, -1.19, g); E.box(1.0, .05, .04, '#fbeeda', .65, 2.45, -1.19, g);
+  for (const x of [-.05, 1.35]) E.box(.3, 1.5, .1, '#4f9a94', x, 2.4, -1.18, g);
+  // picture, shelf, plant
+  E.box(.7, .55, .06, '#7a4a3a', -.85, 2.5, -1.25, g); E.box(.56, .42, .07, '#7fc4c0', -.85, 2.5, -1.245, g); E.ico(.08, 1, '#ffd166', -.95, 2.58, -1.2, g);
+  E.cyl(.2, .15, .36, 8, '#d9735a', -1.75, .18, -.8, g); for (let i = 0; i < 7; i++) E.ico(.17, 0, i % 2 ? '#5fa86a' : '#3f8a5c', -1.75 + Math.sin(i * 2.4) * .18, .55 + i * .09, -.8 + Math.cos(i * 2.4) * .14, g);
   s.add(E.bake(g, .03));
-  const rug = E.cyl(.8, .8, .03, 18, '#f2b05c', tubX, .02, .9, s); rug.scale.z = .55; rug.castShadow = false;
-  const tub = E.bathtub(); tub.position.x = tubX; tub.tap.visible = tubX === 0; s.add(tub); // the tap would stand in front of the person
-  const moon = moonAt(s, moonR, tubX, .96, .02);
-  const drip = E.drips(16, moonR); moon.add(drip);
-  const sp = E.splash(70, { radius: .48, up: 2.5 }); sp.position.set(tubX, .62, .05); s.add(sp);
-  const bubbles = E.motes(46, [2.2, 2.6, 1.2], { col: '#dff6ff', k: 1.5, size: .022, rise: .28, sway: .18 }); bubbles.position.set(tubX, .5, .1); s.add(bubbles);
-  const key = E.sunLight(s, V(-.5, .9, .8), '#ffd9b0', 1.6, { target: V(0, .8, 0), area: 4, res: 1024 });
-  const amb = E.ambient(s, '#cfe8ff', '#b98a78', 1.25), rim = E.rimLight(s, V(2.2, 1.6, 2.5), '#bfe0ff', .9);
-  const lampP = new THREE.PointLight('#ffb870', 4, 7, 1.5); lampP.position.set(-1.7, 2.6, .2); s.add(lampP);
-  return { s, cam, tub, moon, sp, drip, bubbles, dim(k) { key.intensity = 1.6 * k; amb.intensity = 1.25 * (.35 + .65 * k); rim.intensity = .9 * k + .5 * (1 - k); lampP.intensity = 4 * k; }, tick(t) { tub.tick(t); drip.tick(t); bubbles.tick(t); } };
+  const rug = E.cyl(1.6, 1.6, .02, 24, night ? '#5a4a8a' : '#e8a34c', 0, .01, .1, s); rug.scale.z = .55; rug.castShadow = false;
+  const lp = new THREE.PointLight('#ffb870', night ? 6 : 3, 7, 1.5); lp.position.set(-1.6, 2.3, .4); s.add(lp);
+  E.sunLight(s, V(night ? -.3 : .6, .8, .7), night ? '#b4c2ff' : '#ffdcae', night ? 1.3 : 1.9, { target: V(0, .8, 0), area: 4, res: 1024 }); E.ambient(s, night ? '#8f9cf0' : '#fff0dc', '#a86a5a', night ? 1.15 : 1.15); E.rimLight(s, V(.6, 1.2, 4), night ? '#ffd0b0' : '#fff2e0', .9);
+  const mo = E.motes(50, [3.4, 3, 1.6], { col: '#ffe6a0', k: 2.2, size: .012, rise: .06 }); mo.position.set(0, .2, .2); s.add(mo);
+  return { s, cam, mo };
 }
-const BATH = { fog: '#1d4a50', fogSun: '#ffd9a8', fogD: .012, fogH: 0, sun: V(-.5, .9, .8), bloom: .2, bloomTh: .95, ex: 1.12, sat: 1.14, vig: .34, lift: '#0c1c2a', con: 1.05 };
+const HOME = { fog: '#8a6a60', fogSun: '#ffe0b0', fogD: .006, fogH: 0, sun: V(.6, .8, .7), bloom: .2, bloomTh: .95, ex: 1.1, sat: 1.14, lift: '#1c1020', vig: .34 };
 
-// ---------- outside ----------
-function nightSky(s, { stars = 1.2 } = {}) { const sk = E.sky('#0d1242', '#2e2f7e', '#8a5aa0', { sun: V(.4, .1, -1), sunCol: '#7a6fd0', disc: 1.1, stars, glowK: .35 }); s.add(sk); return sk; }
-function lane() {
-  const s = new THREE.Scene(), cam = E.camera(46), sk = nightSky(s), g = new THREE.Group(); s.add(E.paving(9, 26, { a: '#7f7aa8', b: '#5f5c8c', gap: '#403c68', seed: 12 }));
-  const walls = ['#c99bb0', '#9fa8d8', '#d8b48c', '#8fbfc0', '#b79bd0'];
-  [[-3.6, -7.5, 2.7], [-.4, -8.6, 2.3], [2.9, -7.2, 2.9], [-7, -6, 3.2], [6.6, -6.4, 3.0]].forEach(([x, z, h], i) => { const q = E.house({ w: 3, h, d: 2.6, wall: walls[i], roof: ['#4f4a86', '#8a4a66', '#44507e'][i % 3], lit: .75, seed: i + 41, floors: 2 }); q.position.set(x, 0, z); g.add(q); });
-  s.add(g); for (const x of [-2.9, 2.9]) { const l = E.lamp(1); l.position.set(x, 0, -2.6); s.add(l); const p = new THREE.PointLight('#ffb45c', 10, 9, 1.7); p.position.set(x * .85, 2.6, -2.3); s.add(p); }
-  s.add(E.mountains({ n: 34, col: '#33306a' }));
-  E.sunLight(s, V(-.5, .8, .6), '#a9b8ff', 1.7, { target: V(0, 0, -2), area: 9 }); E.ambient(s, '#8f9cf0', '#6a4a70', 1.35); E.rimLight(s, V(1, 1.4, 4), '#ffd9c8', 1.5);
-  return { s, cam, sk };
+// ---------- the dump in the rain ----------
+function dump({ far = false } = {}) {
+  const s = new THREE.Scene(), cam = E.camera(46), sk = E.sky('#1c1b4a', '#6a4a80', '#f0935c', { sun: V(.35, .1, -1), sunCol: '#ffb070', disc: 1.1, stars: .5, glowK: .7 }); s.add(sk);
+  const g = new THREE.Group(), r = rng(27); E.box(90, .2, 90, '#6a5560', 0, -.12, -30, g);
+  const cols = ['#4f7f8a', '#9a5a55', '#c9a15c', '#5d5a86', '#7a8a6a', '#b0b4bd'];
+  const heap = (x, z, n, rad, h) => { for (let i = 0; i < n; i++) { const u = r(), a = r() * 6.3, q = rad * Math.sqrt(r()), y = h * (1 - q / rad) * u; const k = r(), c = cols[(r() * cols.length) | 0]; let o; if (k < .5) o = E.box(.25 + r() * .6, .18 + r() * .4, .25 + r() * .5, c, x + Math.cos(a) * q, y + .12, z + Math.sin(a) * q * .6, g); else if (k < .68) o = E.mesh(new THREE.TorusGeometry(.2 + r() * .1, .08, 6, 10), '#2e2a3c', x + Math.cos(a) * q, y + .2, z + Math.sin(a) * q * .6, g); else if (k < .85) o = E.cyl(.02, .02, .7 + r() * .7, 5, '#8a7a70', x + Math.cos(a) * q, y + .3, z + Math.sin(a) * q * .6, g); else o = E.ico(.18 + r() * .2, 0, c, x + Math.cos(a) * q, y + .1, z + Math.sin(a) * q * .6, g); o.rotation.set(r() * .8 - .4, r() * 3, r() * .8 - .4); } };
+  heap(-3.3, -3.2, 80, 2.2, 1.9); heap(3.2, -3.8, 90, 2.4, 2.3); heap(.4, -8, 90, 3.2, 2.4); heap(-6, -9, 60, 3, 3); heap(7, -10, 60, 3, 3.2); heap(-2.6, .2, 14, .8, .4); heap(2.7, -.4, 16, .9, .5);
+  E.box(.75, 1.6, .65, '#e6e2d8', 2.05, .8, -2.3, g).rotation.z = .12; E.box(.04, .5, .06, '#6a6670', 1.82, 1.0, -1.95, g); E.box(.7, .55, .6, '#7a6a5a', -2.1, .95, -2.4, g); E.box(.5, .38, .03, '#2a3450', -2.12, .97, -2.09, g);
+  s.add(E.bake(g, .08));
+  if (far) { const c = new THREE.Group(); for (let i = 0; i < 70; i++) { const x = (r() - .5) * 60, z = -14 - r() * 40, h = 1 + r() * 3.4, w = 1.4 + r() * 2; E.box(w, h, 1.6, ['#3d3a70', '#4a3f70', '#35466a'][i % 3], x, h / 2, z, c); for (let k = 0; k < 6; k++) if (r() < .65) E.box(.22, .3, .02, E.glow(r() < .8 ? '#ffc46b' : '#8fd8ff', 1.9), x + (k % 3 - 1) * w * .28, h - .4 - Math.floor(k / 3) * .55, z + .82, c); } for (let i = 0; i < 260; i++) E.box(.14, .05, .14, E.glow(r() < .7 ? '#ffc46b' : '#ff8fb0', 2.2), (r() - .5) * 50, .03, -4 - r() * 34, c); s.add(c); }
+  const lamp = E.lamp(1); lamp.position.set(-1.9, 0, -1.3); s.add(lamp); const p = new THREE.PointLight('#ffb45c', 12, 9, 1.6); p.position.set(-1.5, 2.7, -.8); s.add(p);
+  const sun = E.sunLight(s, V(-.4, .8, .7), '#ffcfb0', 1.8, { target: V(0, 0, 0), area: 7 }), amb = E.ambient(s, '#a8a8f8', '#8a5a60', 1.35); E.rimLight(s, V(.7, 1.1, 4), '#ffdcc8', 1.3); E.rimLight(s, V(2, 1.6, -4), '#ff9a6a', 1.8);
+  const rn = E.rain(420, [9, 6, 9]); rn.position.set(0, 0, -1); s.add(rn);
+  return { s, cam, sk, rn, sun, amb };
 }
-const NIGHT = { fog: '#3a3478', fogSun: '#9f7fd0', fogD: .018, fogH: .08, skyFog: .3, sun: V(.4, .4, -1), bloom: .2, bloomTh: .85, ex: 1.2, sat: 1.14, lift: '#0e0c34', vig: .4 };
-
-function roof() {
-  const s = new THREE.Scene(), cam = E.camera(42), sk = nightSky(s, { stars: 1.5 }), g = new THREE.Group(), r = rng(19);
-  s.add(E.paving(7.4, 9, { a: '#8a82a6', b: '#6b6690', gap: '#453f66', s: .7, seed: 6 }));
-  for (const x of [-3.7, 3.7]) { E.box(.24, .5, 9, '#a96a70', x, .25, 0, g); E.box(.34, .08, 9, '#d8b0a0', x, .52, 0, g); }
-  E.box(7.6, .5, .24, '#a96a70', 0, .25, -4.5, g); E.box(7.7, .08, .34, '#d8b0a0', 0, .52, -4.5, g);
-  for (const [x, z, h] of [[-2.7, -3.4, 1.2], [2.5, -3.8, .9], [3.0, -1.6, .7]]) { E.box(.55, h, .55, '#9a5a5a', x, h / 2, z, g); E.box(.68, .1, .68, '#d8b0a0', x, h + .05, z, g); }
-  E.box(1.5, 1.9, 1.2, '#7f6a96', -2.7, .95, -1.6, g); E.box(1.65, .12, 1.35, '#4f4478', -2.7, 1.96, -1.6, g); E.box(.7, 1.45, .06, E.glow('#ffb45c', 1.5), -2.55, .73, -.98, g);
-  E.cyl(.02, .02, 1.8, 5, '#3a3458', 1.9, .9, -4.1, g); for (let i = 0; i < 3; i++) E.box(.5 - i * .1, .025, .025, '#3a3458', 1.9, 1.35 + i * .2, -4.1, g);
-  // the city below and behind
-  for (let i = 0; i < 46; i++) { const x = (r() - .5) * 46, z = -9 - r() * 26, h = 2 + r() * 5, w = 1.6 + r() * 2.2, base = -5; E.box(w, h, 2, C(['#3d3a78', '#4a3f7c', '#35467a'][i % 3]), x, base + h / 2, z, g); for (let k = 0; k < 9; k++) if (r() < .5) E.box(.2, .28, .02, E.glow(r() < .8 ? '#ffc46b' : '#8fd8ff', 1.7), x + (k % 3 - 1) * w * .28, base + h - .45 - Math.floor(k / 3) * .55, z + 1.02, g); }
-  s.add(E.bake(g, .05));
-  s.add(E.mountains({ n: 34, col: '#2c2a68' }));
-  const sun = E.sunLight(s, V(-.6, .8, .55), '#a9b4ff', 1.9, { target: V(0, 0, -1), area: 8 }), amb = E.ambient(s, '#8c98f0', '#5c4468', 1.35), rim = E.rimLight(s, V(1.4, 1.2, 4), '#ffd2c0', 1.25); E.rimLight(s, V(-2, 2, -4), '#8fd0ff', 1.6);
-  const mo = E.motes(70, [7, 3.4, 6], { col: '#ffe2a0', k: 2.6, size: .016, rise: .12 }); s.add(mo);
-  return { s, cam, sk, mo, sun, amb, rim };
-}
-// neighbours behind the basin, all facing the camera
-const YARD = [[0, .96, -.2, 0], [1, -1.4, -.7, 0], [2, -.75, -2.0, 1], [3, .75, -1.95, 1], [4, -1.75, -1.5, 1], [5, .0, -2.7, 1]];
-const yardPeople = (s) => YARD.map(([i, x, z, stand]) => ({ p: person(s, FOLK[i], x, z, -x * .12), x, z, stand, i }));
+const DUMP = { fog: '#6a4a72', fogSun: '#ffa070', fogD: .022, fogH: .03, skyFog: .35, sun: V(.35, .2, -1), bloom: .2, bloomTh: .9, ex: 1.18, sat: 1.1, lift: '#160e2c', vig: .42 };
 
 export const scenes = {
-  // 1. The moon is sitting in your bathtub
-  hook() {
-    const b = bathroom(), { s, cam, moon, sp } = b;
-    return { scene: s, cam, draw(t, dur) { b.tick(t); sp.tick(t, .05); bob(moon, t, .96);
-      const pop = back(clamp(t / .35)), open = seg(t, .55, .72); moon.scale.setScalar(.86 + .14 * pop); moon.shine(1, 2.6);
-      moon.setFace(t < .62 ? { smile: .35, squint: 1, blush: .5 } : mixMood({ open: 1.35, brow: .7, mouth: .55 }, GRUMPY, seg(t, 1.35, 1.7)), t + .9);
-      shot(cam, t, [V(.35, 2.15, 4.1), V(0, .95, 0)], [V(.02, 1.62, 2.9), V(0, .92, 0)], clamp(t / dur * 1.15), { hand: .012 });
-      return { ...BATH, focus: cam.position.distanceTo(moon.position) - .35, blur: .5, ex: 1.14 }; } };
+  // 1. Your sofa gallops down the avenue
+  run() {
+    const w = street(), { s, cam } = w, f = sofa(s), h = rider(f);
+    return { scene: s, cam, draw(t, dur) { w.tick(t, t * 7.5); f.gait(t, 1, 11); f.rotation.y = Math.sin(t * 2.3) * .09; f.position.x = Math.sin(t * 1.7) * .12;
+      h.setPose({ ...RIDE, y: Math.abs(Math.sin(t * 11 + .7)) * .08, zL: 1.7 + Math.sin(t * 13) * .5, zR: 1.6 - Math.sin(t * 13) * .5, eL: .5, eR: .5, lean: -.2 + Math.sin(t * 11) * .08, hy: Math.sin(t * 3) * .15 });
+      h.setFace({ mouth: .85, brow: .75, tilt: .4, open: 1.4, smile: -.2 }, t + 1); f.setFace({ ...DETERMINED, mouth: .55 + Math.sin(t * 11) * .2 }, t + .9);
+      shot(cam, t, [V(.9, 1.0, 5.5), V(.02, 1.1, 0)], [V(-.55, 1.6, 6.2), V(0, 1.15, 0)], t / dur, { hand: .05, roll: Math.sin(t * 5) * .015 });
+      return { ...STREET, focus: cam.position.distanceTo(f.position) - .2, blur: .3, capY: .17 }; } };
   },
-  // 2. Small, wet and very unhappy
-  wet() {
-    const b = bathroom(), { s, cam, moon, sp } = b;
-    return { scene: s, cam, draw(t, dur) { b.tick(t + 4); sp.tick(t, -.0); bob(moon, t + 2, .97);
-      const shake = seg(t, dur * .55, dur * .6) * (1 - seg(t, dur * .85, dur)); moon.rotation.y = Math.sin(t * 30) * .22 * shake; moon.rotation.z += Math.sin(t * 27) * .08 * shake; moon.shine(1, 2.6);
-      moon.setFace(mixMood({ ...GRUMPY, open: .55, lookY: -.3 }, { ...GRUMPY, mouth: .35 }, seg(t, dur * .5, dur * .7)), t + .2);
-      shot(cam, t, [V(-1.35, 1.5, 2.55), V(0, .96, 0)], [V(-.7, 1.4, 2.35), V(0, .97, 0)], t / dur, { hand: .012 });
-      return { ...BATH, focus: 2.45, blur: .7 }; } };
+  // 2. And you are on it in just your socks
+  socks() {
+    const w = street(), { s, cam } = w, f = sofa(s), h = rider(f, -.4, .3); E.rimLight(s, V(-1, .6, 3), '#ffe8d8', .7);
+    return { scene: s, cam, draw(t, dur) { w.tick(t + 3, t * 7.5 + 11); f.gait(t + .4, .7, 10);
+      const k = seg(t, .1, .7), wig = Math.sin(t * 12) * .16;
+      h.setPose({ ...RIDE, lL: 1.75 + wig * k, lR: 1.75 - wig * k, kL: .55, kR: .55, oL: .3, oR: .3, zL: .9, zR: .9, eL: .9, eR: .9, lean: -.3, hx: .3, tilt: Math.sin(t * 5) * .06 });
+      h.setFace(mixMood({ ...mood.shock, lookY: -.9 }, { mouth: .3, smile: -.45, tilt: .5, brow: .4, open: 1.1 }, seg(t, dur * .55, dur * .75)), t + 2); f.setFace(DETERMINED, t + .2);
+      shot(cam, t, [V(-.6, 1.5, 4.1), V(-.2, 1.22, .4)], [V(-.1, 1.65, 4.6), V(-.08, 1.25, .3)], t / dur, { hand: .03 });
+      return { ...STREET, focus: 3.9, blur: .25, capY: .8 }; } };
   },
-  // 3. You: what the hell are you doing here
-  wtf() {
-    const b = bathroom({ tubX: .36, moonR: .4 }), { s, cam, moon, sp } = b, h = person(s, HERO, -.6, -.62, .28);
-    const brush = new THREE.Group(); E.box(.03, .3, .03, '#4fd0c0', 0, 0, 0, brush); E.box(.06, .07, .05, '#ffffff', 0, .17, .01, brush); h.fR.add(brush); brush.position.set(0, -h.fR.userData.L - .07, .06); brush.rotation.x = 1.2;
-    return { scene: s, cam, draw(t, dur, line) { b.tick(t + 9); sp.tick(t, .9); bob(moon, t, .95); moon.shine(1, 2.6);
-      const j = back(seg(t, .12, .42)); h.at(-.6 - .08 * j, -.62, .28);
-      const gesture = seg(t, 1.25, 1.55);
-      h.setPose(mix(mix(pose.idle(t), { zL: 1.5, zR: 1.35, eL: 1.3, eR: 1.3, aL: .5, aR: .5, lean: -.2, hx: .02, y: .02, lL: .2, lR: -.1 }, j), { aL: .9, eL: .7, zL: .55, aR: .5, eR: 1.1, zR: .3, lean: .12, hx: .12, hy: .28 }, gesture));
-      h.setFace(mixMood(mixMood(mood.neutral, mood.shock, seg(t, .08, .3)), { brow: .45, tilt: -.25, mouth: .35, open: 1.2, lookX: .7, lookY: -.3 }, gesture), t + 1);
-      moon.rotation.y = -.35; moon.setFace({ ...PEEVED, lookX: -.7, lookY: .35 }, t + 1.9);
-      shot(cam, t, [V(.15, 1.95, 4.9), V(-.14, 1.08, -.2)], [V(-.05, 1.8, 4.35), V(-.14, 1.12, -.2)], t / dur, { hand: .016 });
-      return { ...BATH, focus: 4.6, blur: .3, capY: .76 }; } };
+  // 3. You yell: stop, you are furniture
+  yell() {
+    const w = street(), { s, cam } = w, f = sofa(s), h = rider(f, -.55, .3);
+    return { scene: s, cam, draw(t, dur, line) { w.tick(t + 6, t * 7.5 + 23); f.gait(t + .2, 1, 11);
+      const sh = Math.abs(Math.sin(t * 9));
+      h.setPose({ ...RIDE, lean: .22 + sh * .1, hx: .1, aR: 1.0 + sh * .7, zR: .5, eR: .9, zL: 1.3, aL: .2, eL: .8, y: Math.abs(Math.sin(t * 11)) * .05 });
+      h.setFace({ mouth: .35 + sh * .65, brow: -.15, tilt: -.45, open: 1.2, smile: -.45, lookY: -.3 }, t + 1.4); f.setFace({ ...DETERMINED, squint: seg(t, .4, .6) * (1 - seg(t, dur - .5, dur - .3)) }, t + 1.1);
+      shot(cam, t, [V(.55, 2.0, 5.3), V(-.02, 1.22, .1)], [V(0, 1.8, 4.7), V(-.12, 1.26, .2)], t / dur, { hand: .06, roll: Math.sin(t * 6) * .02 });
+      return { ...STREET, focus: 4.6, blur: .3, capY: .8 }; } };
   },
-  // 4. Outside the sky is empty and the whole town is shouting
-  window() {
-    const l = lane(), { s, cam, sk } = l; const ring = E.skyRing(1.9); ring.position.set(0, 11.4, -20); s.add(ring);
-    const P = [[0, -.85, .2], [1, .8, .0], [2, .05, -1.5], [3, -1.65, -1.9], [4, 1.7, -2.3]].map(([i, x, z], n) => ({ p: person(s, FOLK[i], x, z, -x * .18), n }));
-    return { scene: s, cam, draw(t, dur) { sk.u.time.value = t; ring.rotation.z = t * .12; ring.scale.setScalar(1 + Math.sin(t * 5) * .035);
-      for (const { p, n } of P) { const point = { ...pose.idle(t, n), aL: 2.5 + Math.sin(t * 9 + n) * .12, zL: .2, eL: .1, hx: -.25, hy: Math.sin(t * 2 + n) * .25 }; p.setPose(n % 2 ? pose.cheer(t, n * 1.7) : point); p.setFace({ mouth: .7 + Math.abs(Math.sin(t * 9 + n * 2)) * .3, brow: .7, tilt: .35, open: 1.35, smile: -.3 }, t + n * .6); }
-      shot(cam, t, [V(.25, 1.25, 5.3), V(0, 2.35, 0)], [V(-.15, 1.2, 4.8), V(0, 2.2, 0)], t / dur, { hand: .03 });
-      return { ...NIGHT, focus: 6, blur: .12, capY: .8 }; } };
+  // 4. It brakes and sniffs, hurt
+  brake() {
+    const w = street(), { s, cam } = w, f = sofa(s), h = rider(f);
+    const dust = E.splash(90, { col: '#8a7aa0', size: .055, radius: .9, up: 1.0, out: 1.3 }); dust.position.set(0, .05, .2); s.add(dust);
+    const puff = E.motes(26, [1.2, .5, .25], { col: '#f4f4ff', k: 1.3, size: .028, rise: .9, sway: .05 }); puff.position.set(.3, .55, .66); s.add(puff);
+    return { scene: s, cam, draw(t, dur, line) { const stop = .5, d = t < stop ? 7.5 * (t - t * t / (2 * stop)) : 7.5 * stop / 2; w.tick(t + 9, d + 31); const k = 1 - seg(t, .15, stop);
+      f.gait(t, k, 9); const tip = seg(t, .1, .4) * (1 - seg(t, .45, .9)); f.body.rotation.x += .2 * tip; const sniff = Math.max(0, Math.sin((t - .9) * 8)) * seg(t, .9, 1.1); f.body.scale.y = 1 + sniff * .035; dust.tick(t, .15);
+      puff.tick(t); puff.visible = false;
+      h.setPose(mix(mix({ ...RIDE, zL: 1.6, zR: 1.6 }, { ...RIDE, lean: .5, aL: 1.4, aR: 1.4, eL: .2, eR: .2, hx: -.3 }, tip), { ...RIDE, aL: .5, aR: .5, eL: .9, eR: .9, lean: .2, hx: .42, hy: .42 }, seg(t, .8, 1.3)));
+      h.setFace(mixMood(mood.shock, { ...mood.sad, mouth: .15, lookX: .8, lookY: -.5 }, seg(t, .7, 1.2)), t + 1);
+      f.setFace(mixMood({ ...DETERMINED, mouth: .1 }, HURT, seg(t, .55, 1.0)), t + 2.1);
+      shot(cam, t, [V(-.6, 1.6, 6.0), V(0, 1.15, 0)], [V(.35, 1.3, 4.9), V(-.02, 1.08, 0)], seg(t, .1, dur * .85), { hand: .012 });
+      return { ...STREET, focus: cam.position.distanceTo(f.position) - .35, blur: .4, sat: lerp(1.15, 1.0, seg(t, .8, 1.6)), capY: .17 }; } };
   },
-  // 5. And she grumbles: not going back
-  refuse() {
-    const b = bathroom(), { s, cam, moon, sp } = b;
-    return { scene: s, cam, draw(t, dur, line) { b.tick(t + 14); sp.tick(t, .25); bob(moon, t + 1, .95); moon.shine(.95, 2.4);
-      const turn = back(seg(t, .55, 1.0)), no = seg(t, 1.1, 1.3) * (1 - seg(t, dur - .5, dur - .2));
-      moon.rotation.y = .5 * turn + Math.sin(t * 13) * .14 * no;
-      moon.setFace(mixMood({ ...GRUMPY, mouth: .2 }, { smile: -.85, brow: -.35, tilt: -.55, open: .12, mouth: .12 }, turn * (1 - seg(t, dur - .8, dur - .4))), t + 2.2);
-      shot(cam, t, [V(.75, 1.75, 3.0), V(0, .94, 0)], [V(.3, 1.5, 2.55), V(0, .96, 0)], t / dur, { hand: .01 });
-      return { ...BATH, focus: 2.55, blur: .65, ex: 1.05 }; } };
+  // 5. In the morning you ordered a new one, right in front of him
+  order() {
+    const w = room(), { s, cam, mo } = w, f = sofa(s, .35, 0, -.45), h = socks(person(s, HERO, -.72, .45, .35));
+    const ph = E.phone(); h.fR.add(ph); ph.position.set(0, -h.fR.userData.L - .1, .05); ph.rotation.set(1.3, Math.PI, 0);
+    const fresh = new Sofa({ col: '#eef2f6' }); fresh.head.visible = false; fresh.scale.setScalar(.27); s.add(fresh);
+    const spark = E.motes(30, [.8, .6, .4], { col: '#ffffff', k: 3.5, size: .018, rise: .4, sway: .06 }); s.add(spark);
+    return { scene: s, cam, draw(t, dur, line) { mo.tick(t); const l2 = line(1), pop = back(seg(t, .5, .95)), near = seg(t, l2 - .1, l2 + .4);
+      h.setPose(add(pose.idle(t), { aR: 1.0, eR: 1.25, zR: .05, hx: .2 - .3 * pop, hy: .1, zL: .5 * pop, eL: 1.2 * pop }));
+      h.setFace(mixMood({ smile: .5, lookY: -.8, open: .9 }, mood.joy, seg(t, .6, 1.0)), t + 2);
+      fresh.visible = spark.visible = t > .5; fresh.position.set(-.45, 2.05 + Math.sin(t * 3) * .04, .2); fresh.rotation.y = t * 1.4; fresh.scale.setScalar(.27 * Math.max(.01, pop)); spark.position.set(-.45, 1.9, .3); spark.tick(t);
+      f.setFace(mixMood(mixMood({ smile: .8, open: 1, brow: .2 }, { ...mood.shock, mouth: .35, lookX: -.8, lookY: .7 }, seg(t, .9, 1.3)), { ...HURT, lookX: -.8, lookY: .6, open: .9 }, near), t + 1.6);
+      f.body.position.y = -.03 * seg(t, l2, l2 + .5);
+      shot(cam, t, [V(.05, 1.85, 5.7), V(-.05, 1.28, -.1)], [V(.2, 1.7, 5.0), V(.0, 1.22, -.1)], t / dur, { hand: .012 });
+      return { ...HOME, focus: 5.0, blur: .2, capY: .8 }; } };
   },
-  // 6. Nobody looks at her: everybody stares down
-  why() {
-    const l = lane(), { s, cam, sk } = l; const moon = moonAt(s, .95, 0, 5.1, -6); moon.lamp.distance = 14;
-    const P = [[1, -.8, .3], [2, .75, -.2], [0, -.15, -1.7], [3, 1.5, -2.2], [5, -1.6, -2.5]].map(([i, x, z], n) => { const p = person(s, FOLK[i], x, z, 0); const ph = E.phone(); p.add(ph); ph.position.set(0, .8, .42); ph.rotation.x = -.6; const gl = new THREE.PointLight('#8fd0ff', .7, 1.3, 1.6); gl.position.set(0, 1.0, .5); p.add(gl); return { p, x, z, n }; });
-    return { scene: s, cam, draw(t, dur, line) { sk.u.time.value = t;
-      for (const { p, x, z, n } of P) { const w = pose.walk(t + n * .37, 1.25, .6); p.at(x + Math.sin(n * 2) * t * .03, z + t * .28, (n % 2 ? .25 : -.25)); p.setPose({ ...pose.phone(t), y: w.y, lL: w.lL, lR: w.lR, kL: w.kL, kR: w.kR }); p.setFace({ smile: -.05, open: .6, lookY: -1 }, t + n); }
-      moon.position.y = 5.1 + Math.sin(t * 1.4) * .08; moon.shine(lerp(1, .7, seg(t, line(1), dur)), 6); moon.rotation.x = .28;
-      moon.setFace(mixMood({ ...mood.sad, lookY: -.8 }, { ...mood.cry, tear: .8, lookY: -.7 }, seg(t, line(1) - .2, line(1) + .5)), t + .4);
-      shot(cam, t, [V(.35, 1.45, 6.4), V(0, 2.15, -1)], [V(-.2, 1.4, 5.8), V(0, 2.1, -1)], t / dur, { hand: .022 });
-      return { ...NIGHT, focus: 6.5, blur: .12, capY: .47 }; } };
+  // 6. He heard everything
+  heard() {
+    const w = room(), { s, cam, mo } = w, f = sofa(s, .35, 0, -.45), h = socks(person(s, HERO, -.72, .45, .35));
+    return { scene: s, cam, draw(t, dur, line) { mo.tick(t + 2); const pan = seg(t, .85, 1.45);
+      h.setPose(add(pose.idle(t), { zL: .9 * seg(t, .05, .3), zR: .9 * seg(t, .05, .3), eL: 1.9, eR: 1.9, hx: -.08, hy: .1 + .25 * seg(t, .5, .9) }));
+      h.setFace({ ...mood.shock, lookX: .6 * seg(t, .5, .8), lookY: -.3 * seg(t, .5, .8) }, t + 2);
+      f.setFace(mixMood({ ...HURT, lookX: -.4, lookY: .5 }, { ...mood.cry, tear: 1, open: .55, lookY: -.4 }, seg(t, 1.4, 2.1)), t + .9); f.body.position.y = -.035 * seg(t, 1.4, 2.0); f.body.rotation.z = Math.sin(t * 17) * .006 * seg(t, 1.6, 2.0);
+      shot(cam, t, [V(-.45, 1.78, 3.1), V(-.7, 1.66, .45)], [V(.76, 1.12, 2.6), V(.72, .83, 0)], pan, { hand: .008 });
+      return { ...HOME, focus: lerp(2.65, 2.4, pan), blur: .55, sat: lerp(1.14, .95, pan), capY: .8 }; } };
   },
-  // 7. She starts to fade
-  fade() {
-    const b = bathroom({ tubX: .34, moonR: .4 }), { s, cam, moon } = b, h = person(s, HERO, -.58, -.2, .55); E.rimLight(s, V(.8, .6, 3), '#b9d4ff', .9);
-    return { scene: s, cam, draw(t, dur, line) { b.tick(t * .5); const k = seg(t, .3, line(1)), sw = seg(t, line(1) - .12, line(1) + .15);
-      bob(moon, t * .5, lerp(.96, .87, k), .012); moon.shine(lerp(.95, .12, k) + Math.sin(t * 23) * .05 * k * (1 - seg(t, dur - .8, dur)), 2.6); b.drip.visible = false; b.dim(lerp(1, .42, k));
-      moon.rotation.y = -.2; moon.rotation.z = -.14 * k; moon.setFace(mixMood({ ...mood.sad }, { smile: -.45, open: .14, brow: .2, tilt: .6 }, k), t + .1);
-      h.setPose(mix(add(pose.kneel(t), { aL: -.2, hx: -.02, hy: .1 }), add(pose.kneel(t), { zL: 2.1, zR: 2.1, eL: 2.3, eR: 2.3, aL: .1, aR: -.2, hx: -.12, lean: -.25 }), sw));
-      h.setFace(mixMood({ ...mood.sad, mouth: .2, lookX: .7, lookY: -.2 }, { ...mood.shock, tilt: .55, smile: -.6, lookX: .2 }, sw), t + 1.3);
-      shot(cam, t, [V(-.1, 1.75, 4.6), V(-.14, .98, 0)], [V(-.15, 1.5, 3.85), V(-.14, 1.0, 0)], t / dur, { hand: .012 });
-      return { ...BATH, focus: 4.0, blur: .45, ex: lerp(1.12, 1.18, k), sat: lerp(1.14, .72, k), vig: lerp(.34, .55, k), capY: .77 }; } };
+  // 7. And now he walks to the dump by himself
+  dump() {
+    const w = dump(), { s, cam, sk, rn } = w, f = sofa(s);
+    return { scene: s, cam, draw(t, dur) { sk.u.time.value = t; rn.tick(t); f.gait(t, .38, 4.2); f.position.set(lerp(-.45, .2, t / dur), 0, .1); f.rotation.y = .28; f.body.rotation.x += .07;
+      f.setFace({ smile: -.75, tilt: .65, brow: .15, open: .28, lookY: -.8 }, t + .4);
+      shot(cam, t, [V(.6, 2.1, 6.2), V(0, 1.1, -.2)], [V(.1, 1.45, 4.7), V(.02, .98, 0)], t / dur, { hand: .016 });
+      return { ...DUMP, focus: cam.position.distanceTo(f.position) - .3, blur: .3, sat: .98, capY: .2 }; } };
   },
-  // 8. Basin, moon, up to the roof
-  carry() {
-    const f = roof(), { s, cam, sk, mo } = f, h = person(s, HERO, 0, -2); const bs = E.basin(.33), moon = new Moon(.25); s.add(bs, moon);
-    return { scene: s, cam, draw(t, dur) { sk.u.time.value = t; mo.tick(t); const z = -1.7 + t * .8, w = pose.walk(t, 2.1, .85); h.at(0, z, 0);
-      h.setPose({ ...pose.carry(t), y: w.y, lL: w.lL, lR: w.lR, kL: w.kL, kR: w.kR, lean: .06, hx: .12, tilt: w.tilt });
-      h.setFace({ brow: .35, tilt: .5, mouth: .35 + Math.abs(Math.sin(t * 6)) * .2, smile: -.3, open: 1.05, lookY: -.5 }, t + .8);
-      bs.position.set(0, .66 + w.y, z + .46); moon.position.set(0, .8 + w.y + Math.sin(t * 11) * .012, z + .46); moon.rotation.x = -.15; moon.shine(.25, 2.2); moon.setFace({ smile: -.3, open: .35, tilt: .55, brow: .2 }, t + .3);
-      shot(cam, t, [V(.55, 2.05, z + 3.9), V(0, .98, z)], [V(-.3, 1.95, z + 3.5), V(0, 1.0, z)], t / dur, { hand: .035 });
-      return { ...NIGHT, focus: 3.5, blur: .7, capY: .76 }; } };
+  // 8. Something rustles under the cushion
+  rustle() {
+    const w = dump(), { s, cam, sk, rn } = w, f = sofa(s), h = rider(f, .5, .2);
+    const c = f.cush[0], card = new THREE.Group(); E.box(.34, .4, .015, E.glow('#fff4d8', 1.05), 0, 0, 0, card); E.box(.27, .26, .005, '#e8a860', 0, .04, .012, card); E.ico(.05, 1, '#ffd166', -.04, .07, .02, card); E.box(.14, .08, .006, SOFA, .02, -.04, .018, card); f.body.add(card);
+    const gl = new THREE.PointLight('#ffd27a', 0, 3, 1.4); gl.position.set(-.45, 1.05, .25); f.body.add(gl); const mo = E.motes(46, [.8, 1.1, .5], { col: '#ffe2a0', k: 3.2, size: .016, rise: .25, sway: .08 }); mo.position.set(-.45, .85, .15); f.body.add(mo);
+    return { scene: s, cam, draw(t, dur, line) { sk.u.time.value = t; rn.tick(t + 3); mo.tick(t);
+      const jig = seg(t, .2, .4) * (1 - seg(t, .95, 1.1)), up = back(seg(t, 1.0, 1.45)), out = back(seg(t, 1.3, 1.95));
+      c.position.set(-.46 - .06 * up, .77 + Math.abs(Math.sin(t * 24)) * .03 * jig + .16 * up, .1); c.rotation.z = Math.sin(t * 31) * .05 * jig + .55 * up;
+      gl.intensity = 5 * up; mo.visible = t > 1.05; card.visible = t > 1.3; card.position.set(-.45, .82 + .5 * out + Math.sin(t * 3) * .015, .33); card.rotation.set(-.15, .15, Math.sin(t * 2) * .06 - .08); card.scale.setScalar(Math.max(.05, out * 1.45));
+      h.setPose(mix({ lL: 1.6, lR: 1.6, kL: 2.5, kR: 2.5, oL: .25, oR: .25, aL: .4, aR: .4, eL: .8, eR: .8, hx: .2, hy: -.2 }, { lL: 1.6, lR: 1.6, kL: 2.5, kR: 2.5, oL: .25, oR: .25, lean: .2, tilt: .22, aR: 1.0, zR: .9, eR: .5, aL: .4, eL: .8, hx: .2, hy: -.5 }, seg(t, .6, 1.3)));
+      h.setFace(mixMood({ ...mood.sad, lookX: -.7, lookY: -.5 }, { brow: .7, open: 1.35, mouth: .45, lookX: -.8, lookY: -.2 }, seg(t, .3, .7)), t + 1);
+      f.setFace({ smile: -.3, open: .45, tilt: .5, lookX: -.8, lookY: .7 }, t + 2.4);
+      shot(cam, t, [V(.25, 2.0, 5.4), V(-.02, 1.22, 0)], [V(-.25, 2.05, 4.6), V(-.08, 1.28, .05)], t / dur, { hand: .012 });
+      return { ...DUMP, focus: cam.position.distanceTo(V(-.2, 1.3, .3)), blur: .4, capY: .17 }; } };
   },
-  // 9. You sit beside her and just look
-  watch() {
-    const f = roof(), { s, cam, sk, mo } = f, h = person(s, HERO, -.52, -.1, .38); const bs = E.basin(.38); bs.position.set(.42, .2, .15); s.add(bs); const moon = moonAt(s, .3, .42, .43, .15);
-    return { scene: s, cam, draw(t, dur, line) { sk.u.time.value = t; mo.tick(t + 6); const k = seg(t, line(1) + .2, line(1) + 1.4), sm = seg(t, line(1) + .5, line(1) + 1.2);
-      h.setPose(add(pose.sit(t), { hx: -.42, lean: -.14, hy: .26 * seg(t, .1, .8), tilt: -.05, aL: -.15 }));
-      h.setFace(mixMood({ ...mood.sad, lookX: .6, lookY: -.3 }, { ...mood.tender, lookX: .7, lookY: -.45, blush: .6 }, seg(t, line(1), line(1) + .7)), t + 2);
-      moon.shine(lerp(.18, .72, k), 4); moon.rotation.y = lerp(.1, -.55, sm); moon.position.y = .43 + .05 * k;
-      moon.setFace(mixMood({ smile: -.4, open: .2, tilt: .55 }, { smile: .45, open: 1.15, brow: .45, lookX: -.7, lookY: .5, blush: .7 }, sm), t + .7);
-      shot(cam, t, [V(.35, 1.2, 4.4), V(-.06, .72, 0)], [V(.05, 1.02, 3.55), V(-.06, .74, 0)], t / dur, { hand: .012 });
-      return { ...NIGHT, focus: 3.8, blur: .65, capY: .76 }; } };
+  // 9. An old photo: you are little and build a fort out of him
+  photo() {
+    const w = room({ wall: '#ffd9a0', floor: '#c98a58' }), { s, cam, mo } = w, f = sofa(s, 0, 0, -.35), k = person(s, KID, -.38, 0, .12); k.position.set(-.45, .83, -.1);
+    for (const [x, y, rz, w2] of [[-.93, 1.22, .24, .46], [-.02, 1.16, -.05, .34]]) { const c = E.box(w2, .46, .17, '#ffb46b', x, y, -.3, s); c.rotation.z = rz; E.ico(.04, 1, '#fff6ea', 0, 0, .1, c); }
+    const tent = E.mesh(new THREE.ConeGeometry(.66, .86, 4, 1, true), E.mat('#4fb8a8', { side: THREE.DoubleSide }), .55, 1.46, -.45, s); tent.rotation.y = Math.PI / 4; tent.scale.z = .7;
+    const door = E.mesh(new THREE.CircleGeometry(.26, 3), E.glow('#ffd58a', .8), .55, 1.24, -.1, s); door.rotation.z = Math.PI / 2; door.scale.set(1.2, .8, 1);
+    E.cyl(.014, .014, .42, 5, '#8a6a50', .55, 2.05, -.45, s); const flag = E.box(.3, .18, .02, '#ff5d73', .7, 2.16, -.45, s);
+    const frame = new THREE.Group(), pm = new THREE.MeshBasicMaterial({ color: '#f6ecd8', fog: false, depthTest: false }); for (const [bw, bh, x, y] of [[1, .045, 0, .478], [1, .17, 0, -.43], [.045, 1, -.482, 0], [.045, 1, .482, 0]]) { const q = new THREE.Mesh(new THREE.PlaneGeometry(bw, bh), pm); q.position.set(x, y, 0); q.renderOrder = 50; frame.add(q); } s.add(frame);
+    return { scene: s, cam, draw(t, dur, line) { mo.tick(t + 5); const jump = Math.abs(Math.sin(t * 5.5));
+      k.position.y = .83 + jump * .09; flag.rotation.y = Math.sin(t * 7) * .35; k.setPose({ aR: .5, zR: 1.4 + jump * .5, eR: .9, zL: 1.6 + Math.sin(t * 9) * .4, eL: .4, lL: .2 * jump, lR: -.1, kL: .4 * jump, hz: Math.sin(t * 2.7) * .1, y: 0 });
+      k.setFace(mood.joy, t + 1); f.setFace({ smile: 1, mouth: .45, brow: .4, blush: 1, squint: t > 2.2 ? 1 : 0, lookX: -.6, lookY: .6 }, t + .5);
+      shot(cam, t, [V(.4, 1.9, 5.3), V(.0, 1.22, -.3)], [V(-.2, 1.65, 4.6), V(-.02, 1.22, -.3)], t / dur, { hand: .008 });
+      cam.updateMatrixWorld(); const d = .6, hh = d * Math.tan(cam.fov * Math.PI / 360); frame.position.copy(cam.position).add(V(0, 0, -d).applyQuaternion(cam.quaternion)); frame.quaternion.copy(cam.quaternion); frame.scale.set(hh * 2 * .5625, hh * 2, 1);
+      return { ...HOME, focus: 4.6, blur: 0, tint: '#ffe9cc', sat: .94, ex: 1.14, vig: .42, ca: 0, capY: .2 }; } };
   },
-  // 10. The neighbour comes out, then the whole yard
-  yard() {
-    const f = roof(), { s, cam, sk, mo } = f, h = person(s, HERO, -.38, .3, .3); const crate = E.box(.55, .34, .55, '#c98d5a', .25, .17, .75, s); void crate; const bs = E.basin(.38); bs.position.set(.25, .45, .75); s.add(bs); const moon = moonAt(s, .3, .25, .7, .75);
-    const P = yardPeople(s);
-    return { scene: s, cam, draw(t, dur, line) { sk.u.time.value = t; mo.tick(t + 2); const l2 = line(1);
-      h.setPose(add(pose.sit(t), { hx: -.5, lean: -.18, hy: .2 })); h.setFace({ ...mood.tender, lookX: .6, lookY: -.2 }, t + 2);
-      P.forEach(({ p, x, z, stand, i }, n) => { const a = n === 0 ? .1 : l2 - .15 + (n - 1) * .13, q = seg(t, a, a + .55); p.visible = t > a; const side = x < 0 ? -1 : 1; p.at(x + side * (1 - q) * 1.6, z - (1 - q) * .3, -x * .14);
-        const done = stand ? add(pose.idle(t, i), { hx: .16, tilt: side * .04 }) : add(pose.sit(t + i), { hx: -.05, hy: -side * .15 }); p.setPose(mix(pose.walk(t + n, 1.9, .8), done, seg(t, a + .4, a + .75))); p.setFace(mixMood(mood.neutral, { ...mood.tender, lookX: -side * .4, lookY: -.5 }, q), t + i * .8); });
-      const k = seg(t, l2, dur); moon.shine(.72 + .2 * k, 4.5); moon.setFace({ smile: .5 + .4 * k, open: 1.2, brow: .6, mouth: .3 * k, blush: .5 + .5 * k, lookY: .2 }, t + 1.4);
-      shot(cam, t, [V(-.5, 2.1, 4.4), V(-.15, .8, .2)], [V(.1, 3.0, 6.1), V(0, .85, -.6)], clamp(.5 * seg(t, .1, .9) + .5 * seg(t, l2 - .3, l2 + 1.1)), { hand: .014 });
-      return { ...NIGHT, focus: 5.4, blur: .2, capY: .8 }; } };
+  // 10. You hug the armrest: you fool, let's go home
+  hug() {
+    const w = dump(), { s, cam, sk, rn } = w, f = sofa(s), h = rider(f, -.7, .28);
+    const hearts = E.motes(40, [1.6, 1.4, .5], { col: '#ffb4a0', k: 2.6, size: .022, rise: .22, sway: .08 }); hearts.position.set(-.2, .9, .5); s.add(hearts);
+    return { scene: s, cam, draw(t, dur, line) { sk.u.time.value = t; rn.tick(t + 7); hearts.tick(t); const k = seg(t, .15, .8), sm = seg(t, dur * .6, dur * .85);
+      h.setPose(mix({ ...RIDE, hx: .3 }, { ...RIDE, tilt: .34, lean: .06, aR: .6, zR: 1.15, eR: 1.0, aL: 1.15, zL: -.55, eL: .9, hz: .2, hx: .08 }, k));
+      h.setFace(mixMood({ ...mood.sad, lookY: -.5 }, { smile: .65, brow: .25, tilt: .55, squint: 1, blush: 1, tear: .7 }, k), t + .6);
+      f.setFace(mixMood({ ...mood.cry, tear: .8, lookX: -.7, open: .6 }, { smile: .85, brow: .5, tilt: .35, open: 1.15, lookX: -.7, lookY: .7, blush: 1.1, tear: .4 }, sm), t + 1.4); hearts.visible = sm > .2; f.body.position.y = .05 * back(sm);
+      shot(cam, t, [V(.3, 1.75, 6.2), V(-.14, 1.24, 0)], [V(-.3, 1.7, 5.6), V(-.17, 1.28, .1)], t / dur, { hand: .012 });
+      return { ...DUMP, fogSun: '#ffc890', focus: cam.position.distanceTo(f.position) - .35, blur: .45, ex: lerp(1.18, 1.25, sm), capY: .17 }; } };
   },
-  // 11. She blushes, puffs up and flies
-  rise() {
-    const f = roof(), { s, cam, sk, mo, amb, sun } = f, h = person(s, HERO, -.5, .25, .3); E.box(.55, .34, .55, '#c98d5a', .2, .17, .6, s); const bs = E.basin(.38); bs.position.set(.2, .45, .6); s.add(bs); const moon = moonAt(s, .3, .2, .7, .6);
-    const P = yardPeople(s); const trail = E.motes(90, [.9, 2.4, .5], { col: '#ffe6a0', k: 4, size: .03, rise: -.9, sway: .1 }); s.add(trail); const burst = E.splash(80, { col: '#ffe08a', size: .03, radius: .15, up: 3.0, out: 1.2 }); s.add(burst);
-    return { scene: s, cam, draw(t, dur, line) { sk.u.time.value = t; mo.tick(t + 4); const go = line(1) - 1.15, u = ease(clamp((t - go) / 1.9)), puff = back(seg(t, .45, go + .1)), l2 = line(1);
-      const y = lerp(.72, 4.5, u), gr = 1 + .35 * puff + .75 * u; moon.position.set(lerp(.2, 0, u), y + Math.sin(t * 2.6) * .03, lerp(.6, -.4, u)); moon.scale.setScalar(gr); moon.rotation.z = Math.sin(t * 9) * .06 * (1 - u) * puff;
-      moon.shine(1, 5 + 14 * u); moon.lamp.distance = 7 + 9 * u; moon.rotation.x = .25 * u; moon.setFace(u < .15 ? { smile: .6, blush: 1.3, squint: 1, mouth: .1 } : { smile: 1, mouth: .55, brow: .5, blush: 1.8, squint: t > l2 ? 1 : 0, lookY: -.5 }, t + .5);
-      trail.tick(t); trail.visible = u > .04 && u < .995; trail.position.set(moon.position.x, y - 2.6, moon.position.z - .1); burst.position.set(.2, .75, .6); burst.tick(t, go);
-      amb.intensity = 1.35 + .7 * u; sun.intensity = 1.9 + .8 * u;
-      h.setPose(mix(add(pose.sit(t), { hx: -.45 - .1 * u, lean: -.18 }), add(pose.cheer(t, 0), { y: -.5, lean: .1, lL: 2.05, lR: 2.05, kL: 2.2, kR: 2.2, zL: -.5, zR: -.5 }), seg(t, l2, l2 + .4) * .6)); h.setFace(mixMood(mood.tender, mood.joy, u), t + 1);
-      P.forEach(({ p, x, stand, i }, n) => { const side = x < 0 ? -1 : 1, cheer = seg(t, l2 + n * .07, l2 + .35 + n * .07); const base = stand ? add(pose.idle(t, i), { hx: .1 - .45 * u }) : add(pose.sit(t + i), { hx: -.05 - .4 * u }); p.setPose(mix(base, stand ? add(pose.cheer(t, i), { hx: -.1 }) : { ...pose.sit(t), zL: 2.2, zR: 2.2, aL: .1, aR: .1, eL: .3, eR: .3, hx: -.3 }, cheer)); p.setFace(mixMood({ ...mood.tender, lookY: u }, { ...mood.joy, mouth: .9 }, seg(t, go, l2)), t + i); });
-      shot(cam, t, [V(.1, 2.5, 5.6), V(0, 1.0, -.2)], [V(0, 1.7, 7.4), V(0, 2.55, -.4)], seg(t, go - .1, go + 1.6), { hand: .014 });
-      return { ...NIGHT, focus: lerp(5.4, 7.6, u), blur: .12, bloom: lerp(.2, .26, u), ex: lerp(1.2, 1.24, u), rays: .55 * u, rayCol: '#ffe0a0', rayPos: moon.position.clone(), capY: .82 }; } };
+  // 11. He jumps and you are flying
+  fly() {
+    const w = dump({ far: true }), { s, cam, sk, rn, sun, amb } = w, f = sofa(s), h = rider(f, -.5, .3);
+    const trail = E.motes(110, [1.6, 3.4, .7], { col: '#ffe6a0', k: 4, size: .032, rise: -.9, sway: .1 }); s.add(trail); const burst = E.splash(110, { col: '#b07a68', size: .018, radius: .9, up: 2.2, out: 1.6 }); burst.position.set(0, .1, 0); s.add(burst);
+    return { scene: s, cam, draw(t, dur, line) { sk.u.time.value = t; const go = Math.max(.8, line(1) - .45), u = ease(clamp((t - go) / 1.7)), crouch = seg(t, .25, go - .15) * (1 - seg(t, go - .05, go + .12));
+      const y = 7.5 * u + Math.sin(t * 3) * .12 * u; f.position.set(Math.sin(t * 1.6) * .15 * u, y, 0); f.gait(t, seg(t, go, go + .2), 9); f.body.scale.y = 1 - .2 * crouch; f.body.position.y -= .12 * crouch; f.rotation.z = Math.sin(t * 2.2) * .07 * u; f.rotation.x = -.12 * seg(t, go, go + .3) * (1 - seg(t, go + 1.1, go + 1.8));
+      rn.tick(t); rn.visible = u < .25; burst.tick(t, go); trail.tick(t); trail.visible = u > .12; trail.position.set(f.position.x, y - 3.2, -.2); sun.intensity = 1.8 + .5 * u; sun.position.y = 40 * .6 + y; sun.target.position.y = y; amb.intensity = 1.35 + .35 * u;
+      h.setPose(mix({ ...RIDE, aL: .5, aR: .5, eL: 1.2, eR: 1.2, lean: .15 }, { ...RIDE, zL: 2.45 + Math.sin(t * 8) * .25, zR: 2.45 - Math.sin(t * 8) * .25, eL: .3, eR: .3, lL: 1.55, lR: 1.55, kL: .8 + Math.sin(t * 7) * .3, kR: .8 - Math.sin(t * 7) * .3, hx: -.15 }, seg(t, go, go + .4)));
+      h.setFace(mixMood({ brow: .7, open: 1.35, mouth: .2, lookY: -.4 }, { ...mood.joy, mouth: .95 }, seg(t, go, go + .3)), t + 1);
+      f.setFace(mixMood({ smile: .5, brow: -.3, tilt: -.45, open: .9 }, { smile: 1, mouth: .8, brow: .6, blush: 1, open: 1.25 }, seg(t, go, go + .25)), t + .8);
+      shot(cam, t, [V(.3, 1.7, 5.9), V(0, 1.18, 0)], [V(-.35, y + 2.6, 6.3), V(0, y + 1.0, 0)], seg(t, go - .05, go + .5), { hand: .02, roll: Math.sin(t * 1.8) * .05 * u });
+      return { ...DUMP, fogD: lerp(.022, .008, u), focus: 6, blur: .12, ex: 1.22, sat: 1.18, bloom: lerp(.2, .26, u), capY: .17 }; } };
   },
-  // 12. A week later: a knock. It is her, with a towel
-  towel() {
-    const s = new THREE.Scene(), cam = E.camera(40), g = new THREE.Group(), r = rng(5); s.background = C('#241a3a');
-    for (let i = 0; i < 14; i++) E.box(.36, .1, 5, C('#b07a58').multiplyScalar(.85 + r() * .3), -2.4 + i * .37, -.055, .8, g);
-    E.box(2.0, 4, .16, '#e6b9a0', -1.45, 2, -.75, g); E.box(1.5, 4, .16, '#e6b9a0', 1.75, 2, -.75, g); E.box(1.45, 1.6, .16, '#e6b9a0', .28, 3.05, -.75, g);
-    for (const x of [-.47, 1.03]) E.box(.12, 2.3, .24, '#fbeeda', x, 1.15, -.72, g); E.box(1.62, .14, .24, '#fbeeda', .28, 2.3, -.72, g);
-    E.box(5, .2, .08, '#a96a70', -2.0, .1, -.64, g);
-    E.box(.5, .66, .05, '#c98d5a', -1.15, 1.9, -.65, g); E.box(.4, .56, .06, '#7fc4c0', -1.15, 1.9, -.645, g); E.ico(.09, 1, '#ffd166', -1.15, 1.98, -.6, g);
-    E.box(.06, .06, .14, '#3a3048', -.8, 1.55, -.62, g); E.box(.3, .5, .1, '#4db6a0', -.8, 1.28, -.58, g);
-    // landing and night behind the door
-    E.box(3, .1, 2.4, '#6f6a98', .28, -.06, -2.0, g); E.box(3.4, 3.6, .1, '#39387a', .28, 1.8, -3.1, g); E.box(.8, 1.0, .05, E.glow('#27408a', 1), .65, 1.75, -3.02, g); E.box(.04, 1.0, .03, '#fbeeda', .65, 1.75, -2.98, g);
-    for (const [x, y] of [[.42, 2.1], [.9, 1.95], [.5, 1.45], [.85, 1.55]]) E.ico(.016, 0, E.glow('#eaf0ff', 2), x, y, -2.97, g);
-    s.add(E.bake(g, .03));
-    const door = new THREE.Group(); door.position.set(-.4, 0, -.7); E.box(1.36, 2.2, .08, '#4f7f86', .68, 1.1, 0, door); for (const y of [.55, 1.55]) E.box(1.0, .7, .04, '#5f96a0', .68, y, .05, door); E.ico(.055, 1, '#ffd166', 1.18, 1.05, .1, door); s.add(door);
-    const h = person(s, HERO, -.52, .1, .75), moon = moonAt(s, .36, .4, 1.14, -.3); const tw = towel(.36); moon.add(tw);
-    E.sunLight(s, V(-.4, .8, .8), '#ffd9b0', 1.7, { target: V(0, 1, -.3), area: 4, res: 1024 }); E.ambient(s, '#b9c0ff', '#a9746a', 1.25); E.rimLight(s, V(2, 1.5, 3), '#ffe0d0', .8);
-    const lp = new THREE.PointLight('#ffb870', 4, 7, 1.5); lp.position.set(-1.4, 2.5, .8); s.add(lp); const mo = E.motes(60, [2.6, 2.6, 1.6], { col: '#ffe6a0', k: 2.6, size: .014 }); mo.position.set(.3, .2, -.3); s.add(mo);
-    return { scene: s, cam, draw(t, dur, line) { mo.tick(t); const open = back(seg(t, .55, 1.15)); door.rotation.y = 1.95 * open;
-      const bump = Math.max(0, Math.sin(t * 29)) * .012 * (1 - seg(t, .6, .7)); door.position.z = -.7 + bump;
-      moon.position.set(.42, 1.14 + Math.sin(t * 3) * .045, lerp(-1.3, -.3, seg(t, .75, 1.55))); moon.shine(.9, 3); moon.rotation.y = -.22;
-      moon.setFace(mixMood({ smile: .7, brow: .4, open: 1.2, blush: .6 }, { smile: 1, mouth: .5, brow: .5, blush: 1.2, lookX: -.4 }, seg(t, line(1), line(1) + .4)), t + 1.6);
-      const see = seg(t, .8, 1.15), sm = seg(t, line(1) + .3, line(1) + 1.0);
-      h.setPose(mix(add(pose.idle(t), { aR: 1.1, eR: .5, zR: .35, hy: -.25 }), add(pose.idle(t), { zL: .35, zR: .35, eL: .7, eR: .7, hy: -.1, lean: -.05 }), see));
-      h.setFace(mixMood(mixMood({ open: .5, brow: -.1 }, mood.shock, see), { ...mood.joy, lookX: .5 }, sm), t + 1);
-      shot(cam, t, [V(.15, 1.55, 4.7), V(-.1, 1.14, -.2)], [V(0, 1.45, 3.9), V(-.1, 1.18, -.2)], t / dur, { hand: .012 });
-      return { ...BATH, fog: '#2c2450', focus: 4.2, blur: .35, capY: .76 }; } };
+  // 12. You cancelled the new one; this one gives you a ride every night
+  nights() {
+    const w = street({ top: '#0c1440', mid: '#3a3f8a', low: '#ffa070', fog: '#4a4a86', warm: 1.15, seed: 13 }), { s, cam } = w, f = sofa(s), h = rider(f, -.55, .3);
+    const cup = E.mug('#ffd166'); h.fR.add(cup); cup.position.set(0, -h.fR.userData.L - .07, .09); const steam = E.motes(24, [.14, .5, .1], { col: '#c8c8e0', k: .9, size: .01, rise: .3, sway: .03 }); s.add(steam); const p = V(0, 0, 0);
+    return { scene: s, cam, draw(t, dur, line) { w.tick(t + 12, t * 3.2 + 5); f.gait(t, .42, 6); const sip = seg(t, .5, 1.0) * (1 - seg(t, 1.7, 2.2));
+      h.setPose({ ...RIDE, lean: -.22, lL: 1.45, lR: 1.45, aR: .35 + .65 * sip, eR: 1.3 + .7 * sip, zR: .05 - .15 * sip, zL: 1.1, aL: -.2, eL: .7, hx: -.08, tilt: Math.sin(t * 3) * .03, hy: .18 * seg(t, 2.0, 2.6) });
+      h.setFace(mixMood({ ...mood.tender, squint: 1 }, { ...mood.joy, mouth: .5 }, seg(t, line(1), line(1) + .5)), t + 2); f.setFace({ smile: .9, mouth: .2 + .15 * Math.sin(t * 6), brow: .4, open: 1.1, blush: .9, lookX: -.5 * seg(t, 2, 2.6), lookY: .5 * seg(t, 2, 2.6) }, t + 1);
+      h.updateMatrixWorld(true); cup.getWorldPosition(p); steam.visible = false;
+      shot(cam, t, [V(-.6, 1.8, 6.0), V(0, 1.22, 0)], [V(.5, 1.5, 5.2), V(0, 1.2, 0)], t / dur, { hand: .012 });
+      return { ...STREET, fog: '#4a4a86', focus: cam.position.distanceTo(f.position) - .25, blur: .35, ex: 1.2, capY: .17 }; } };
   },
-  // 13. Back in the bath: when did you last look at her
+  // 13. What could you never throw away?
   ask() {
-    const b = bathroom({ tubX: .34, moonR: .4 }), { s, cam, moon, sp } = b, h = person(s, HERO, -.66, -.15, .22); moon.add(towel(.4));
-    E.cyl(.24, .24, .08, 10, '#c98d5a', -.66, .36, -.2, s); E.cyl(.06, .08, .34, 8, '#a96a50', -.66, .17, -.2, s);
-    return { scene: s, cam, draw(t, dur, line) { b.tick(t + 20); b.drip.visible = false; sp.tick(t, .1); bob(moon, t, .95); moon.shine(1, 2.6); moon.rotation.y = -.12;
-      h.setPose({ y: -.12, lean: .04, lL: 1.45, lR: 1.45, kL: 1.45, kR: 1.45, aL: .5, aR: .5, eL: .8, eR: .8, zL: .1, zR: .1, hy: lerp(.4, -.12, seg(t, .2, .8)), tilt: -.05, hz: .08 });
-      h.setFace(mixMood({ ...mood.tender, lookX: .7 }, { ...mood.happy, blush: .6 }, seg(t, .3, .9)), t + 2.4);
-      const wink = t > dur - 1.25 && t < dur - .45; moon.setFace({ smile: .85, brow: .35, open: 1.1, blush: 1.1, mouth: wink ? .35 : 0 }, t + 1);
-      if (wink) { const e = moon.face.eyes[1]; e.g.visible = false; e.arc.visible = true; e.arc.position.copy(e.g.position); }
-      shot(cam, t, [V(-.1, 1.85, 4.7), V(-.14, 1.04, 0)], [V(-.12, 1.6, 4.0), V(-.14, 1.06, 0)], t / dur, { hand: .012 });
-      return { ...BATH, focus: 4.1, blur: .4, capY: .77 }; } };
+    const w = room({ wall: '#6a6ab8', floor: '#8a5a58', night: true }), { s, cam, mo } = w, f = sofa(s, .05, 0, -.3), h = rider(f, -.5, .28);
+    return { scene: s, cam, draw(t, dur, line) { mo.tick(t + 9); const look = seg(t, .3, 1.0), br = Math.sin(t * 2.2);
+      f.body.scale.y = 1 + br * .012; h.setPose({ ...RIDE, lean: -.2, zR: 1.0, aR: .2, eR: .5, aL: .7, eL: 1.1, tilt: .16 - .08 * look, hy: .25 * (1 - look), hx: -.05 });
+      h.setFace(mixMood({ ...mood.tender, squint: 1 }, { ...mood.tender, open: 1.1 }, look), t + 2.4);
+      const wink = t > dur - 1.15 && t < dur - .35; f.setFace(mixMood({ smile: .6, squint: 1, blush: .6 }, { smile: .85, brow: .35, open: 1.1, blush: .9 }, seg(t, dur - 1.7, dur - 1.45)), t + 1);
+      if (wink) { const e = f.face.eyes[1]; e.g.visible = false; e.arc.visible = true; e.arc.position.copy(e.g.position); }
+      shot(cam, t, [V(.35, 1.95, 5.5), V(-.05, 1.28, -.2)], [V(-.1, 1.65, 4.7), V(-.08, 1.24, -.2)], t / dur, { hand: .01 });
+      return { ...HOME, fog: '#2c2c60', sun: V(-.3, .8, .7), lift: '#141040', focus: 4.4, blur: .3, ex: 1.14, capY: .2 }; } };
   },
 };

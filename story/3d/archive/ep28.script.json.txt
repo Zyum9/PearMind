@@ -1,0 +1,21 @@
+{
+  "number": 28,
+  "title": "Диван сбежал",
+  "voice": "ru_RU-dmitri-medium",
+  "speed": 1.06,
+  "scenes": [
+    {"id": "run",    "music": "tense",  "lines": ["Твой *диван* несётся по ночному *проспекту*."], "tail": 0.3, "sfx": [[0.0, "whoosh"], [0.05, "gallop"]]},
+    {"id": "socks",  "music": "play",   "lines": ["А ты сидишь на нём в одних *носках*."], "tail": 0.3, "sfx": [[0, "gallop"]]},
+    {"id": "yell",   "music": "play",   "lines": ["Ты орёшь: *стой*, *блядь*, ты же *мебель*!"], "tail": 0.3, "sfx": [[0, "gallop"]]},
+    {"id": "brake",  "music": "sad",    "lines": ["Он тормозит. И *обиженно* сопит."], "tail": 0.45, "sfx": [[0.0, "skid"], [0.9, "hit"]]},
+    {"id": "order",  "music": "play",   "lines": ["Утром ты заказал *новый*.", "Прямо *при нём*."], "tail": 0.35, "sfx": [[0, "birds"], [0.1, "chime"]]},
+    {"id": "heard",  "music": "sad",    "lines": ["*Пиздец*. Он всё *слышал*."], "tail": 0.45, "sfx": [[0, "hit"]]},
+    {"id": "dump",   "music": "sad",    "lines": ["И теперь сам бредёт на *свалку*."], "tail": 0.45, "sfx": [[0, "rain"], [0.2, "steps"]]},
+    {"id": "rustle", "music": "wonder", "lines": ["Под подушкой что-то *шуршит*."], "tail": 0.45, "sfx": [[0, "rain"], [0.6, "chime"]]},
+    {"id": "photo",  "music": "warm",   "lines": ["Там старое фото: ты, мелкий, строишь из него *крепость*."], "tail": 0.55, "sfx": [[0, "chime"]]},
+    {"id": "hug",    "music": "warm",   "lines": ["Ты обнимаешь подлокотник: *дурак*, поехали *домой*."], "tail": 0.45, "sfx": [[0, "rain"]]},
+    {"id": "fly",    "music": "wonder", "lines": ["Он как *подпрыгнет*!", "*Охуеть*, вы *летите*!"], "tail": 0.45, "sfx": [[0.6, "whoosh"], [1.2, "sweep"], [1.5, "chime"]]},
+    {"id": "nights", "music": "warm",   "lines": ["Новый ты отменил.", "А этот катает тебя каждую *ночь*."], "tail": 0.45, "sfx": [[0, "gallop"]]},
+    {"id": "ask",    "music": "end",    "lines": ["А что ты так и не смог *выбросить*?"], "tail": 1.3, "sfx": [[1.6, "chime"]]}
+  ]
+}
