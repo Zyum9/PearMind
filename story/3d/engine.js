@@ -434,3 +434,22 @@ export class Sheep extends THREE.Group { // four: false stands like a person (ab
   run(t, k = 1, f = 9) { this.legs.forEach((g, i) => { g.rotation.x = Math.sin(t * f + (i < 2 ? 0 : 2.4)) * .8 * k; }); this.body.rotation.x = Math.sin(t * f + .5) * .08 * k; return this; }
 }
 GameChair.prototype.setFace = DeskMouse.prototype.setFace = Sheep.prototype.setFace = Person.prototype.setFace;
+
+// ---------- episode 31: a snowman who came to warm up. The head is a separate group so it can fall off ----------
+export class Snowman extends THREE.Group { // feet at y=0, about 2.05 high at size 1, looks at +z; neck is where .head rests
+  constructor({ snow = '#eef6ff', seed = 12, size = 1 } = {}) {
+    super(); this.o = { seed, skin: snow }; this.scale.setScalar(size); const W = mat(snow, { roughness: .85, emissive: '#8fb4e8', emissiveIntensity: .1 }), coal = mat('#2a2238'), wood = mat('#8a5a38');
+    const b = this.body = new THREE.Group(); this.add(b);
+    mesh(jitter(new THREE.IcosahedronGeometry(.56, 2), .035, seed), W, 0, .5, 0, b); mesh(jitter(new THREE.IcosahedronGeometry(.4, 2), .03, seed + 1), W, 0, 1.18, 0, b);
+    for (const y of [1.34, 1.18, 1.02]) ico(.045, 0, coal, 0, y, Math.sqrt(Math.max(.01, .4 * .4 - (y - 1.18) ** 2)) + .005, b);
+    this.arms = [-1, 1].map(s => { const g = new THREE.Group(); g.position.set(s * .34, 1.3, 0); b.add(g); cyl(.028, .038, .56, 5, wood, s * .28, 0, 0, g).rotation.z = Math.PI / 2; for (const k of [-1, 1]) { const f = cyl(.016, .022, .2, 4, wood, s * .6, k * .06, 0, g); f.rotation.z = Math.PI / 2 - s * k * .7; } return g; });
+    this.neck = V(0, 1.8, 0); const h = this.head = new THREE.Group(); h.position.copy(this.neck); this.add(h); const k = this.core = new THREE.Group(); k.scale.setScalar(1.12); h.add(k);
+    const hg = new THREE.IcosahedronGeometry(1, 3); hg.scale(HX, HY, HZ); jitter(hg, .014, seed + 3); mesh(hg, W, 0, 0, 0, k);
+    const fc = new THREE.Group(); k.add(fc); faceOn(this, fc, snow, '#4a3a5a');
+    const nose = this.nose = new THREE.Group(); nose.position.set(0, -.06, HZ - .01); nose.rotation.set(.12, .5, 0); k.add(nose); const c = mesh(new THREE.ConeGeometry(.052, .27, 8), '#ff8a2a', 0, 0, .135, nose); c.rotation.x = Math.PI / 2;
+    const hat = this.hat = new THREE.Group(); hat.position.set(.03, HY - .02, -.03); hat.rotation.z = -.16; k.add(hat); cyl(.17, .22, .25, 10, '#e8503c', 0, .12, 0, hat); cyl(.235, .235, .035, 10, '#b8323a', 0, 0, 0, hat);
+  }
+  arm(i, up = 0, fwd = 0) { const k = i ? 1 : -1; this.arms[i].rotation.set(0, -k * fwd, k * up); return this; }
+  melt(k) { this.body.scale.set(1 + .28 * k, 1 - .3 * k, 1 + .28 * k); this.head.position.y = this.neck.y * (1 - .3 * k); return this; }
+}
+Snowman.prototype.setFace = Person.prototype.setFace;
