@@ -30,6 +30,8 @@ AUTO_RX = re.compile(r"^\s*(?:сделаю\s+сам|сделай\s+сам(?:ос
                      re.I | re.S)
 CANCEL_RX = re.compile(r"\b(отмена|отмени|отменить|не надо|не нужно|cancel|never mind|annulla|lascia\s+stare|non\s+importa)\b", re.I)
 STOP_RX = re.compile(r"^\W*(стоп|хватит|остановись|прекрати|stop|abort|ferma|fermati|basta|smettila)\b", re.I)
+# весь ответ состоит только из «стоп» / «нет»: это отказ, а не задача и не время
+REFUSE_RX = re.compile(r"^\W*(?:(?:стоп|хватит|остановись|прекрати|нет|stop|abort|no|nope|ferma|fermati|basta|smettila)\b\W*)+$", re.I)
 NUM_WORDS = {"один": 1, "одну": 1, "одна": 1, "два": 2, "две": 2, "три": 3, "четыре": 4, "пять": 5, "шесть": 6,
              "семь": 7, "восемь": 8, "девять": 9, "десять": 10, "пятнадцать": 15, "двадцать": 20, "тридцать": 30,
              "сорок": 40, "пятьдесят": 50, "шестьдесят": 60, "девяносто": 90,
@@ -61,38 +63,103 @@ AUTO_TEXT = {
            "cancel": "Va bene, annullo.", "start": "Mi metto al lavoro, {a}. Tempo: {s} s. Esc o «stop» mi ferma."}}
 
 
-def parse_duration(text):
-    """'две минуты' / '30 секунд' / '1.5 мин' / 'полминуты' -> секунды (10..3600) или None."""
-    t = text.lower().replace(",", ".")
-    if "полминуты" in t or "half a minute" in t or "mezzo minuto" in t:
-        return 30
-    if "minuto e mezzo" in t:
-        return 90
-    if "полторы" in t and "мин" in t:
-        return 90
-    if "полчаса" in t or "half an hour" in t or "mezz'ora" in t or "mezza ora" in t or "mezz’ora" in t:
-        return 1800
-    tokens = re.findall(r"\d+(?:\.\d+)?|[a-zа-яё]+", t)
-    val, i = None, 0
-    while i < len(tokens):
-        tok = tokens[i]
-        n = float(tok) if tok[0].isdigit() else NUM_WORDS.get(tok)
-        if n is not None:
-            val = (val or 0) + n if (val and not tok[0].isdigit() and tokens[i - 1] in NUM_WORDS) else n
-            unit = tokens[i + 1] if i + 1 < len(tokens) else ""
-            if unit.startswith(("сек", "sec", "с")) and unit not in ("сколько",):
-                return max(10, min(MAX_AUTO, int(val)))
-            if unit.startswith(("мин", "min")):
-                return max(10, min(MAX_AUTO, int(val * 60)))
-            if unit.startswith(("час", "hour", "ora", "ore")):
-                return max(10, min(MAX_AUTO, int(val * 3600)))
-            if not (i + 1 < len(tokens) and tokens[i + 1] in NUM_WORDS):
-                return max(10, min(MAX_AUTO, int(val * 60 if val <= 10 else val)))
-        i += 1
-    if re.search(r"\bминут[уы]?\b|\bminuto?e?\b", t):
+# устойчивые выражения заменяются на «число + единица» до разбора; «½» значит «с половиной»
+PHRASES = [(re.compile(rx), to) for rx, to in (
+    (r"\b(?:полминуты|half a minute|mezzo minuto)\b", " 30 sec "),
+    (r"\b(?:полчаса|half an hour|mezz['’ ]ora|mezza ora)\b", " 30 min "),
+    (r"\b(?:три четверти часа|three quarters of an hour|tre quarti d['’ ]ora)\b", " 45 min "),
+    (r"\b(?:четверть часа|(?:a )?quarter (?:of an )?hour|(?:un )?quarto d['’ ]ora)\b", " 15 min "),
+    (r"\b(?:пару|пара|a couple(?: of)?|un paio di)\b", " 2 "),
+    (r"\b(?:полтора|полторы)\b", " 1 ½ "),
+    (r"\b(?:с половиной|and a half|e mezzo|e mezza)\b", " ½ "),
+)]
+SINGLE_UNITS = ("минута", "минуту", "минутку", "час", "часик", "minute", "hour", "minuto", "ora")   # без числа = одна
+JOINERS = ("и", "and", "e")
+RANGE_WORDS = ("-", "–", "—", "или", "or", "o")
+
+
+def _unit(token):
+    """Сколько секунд в единице времени; None, если это не единица."""
+    if token in ("с", "s") or token.startswith(("сек", "sec")):
+        return 1
+    if token == "m" or token.startswith(("мин", "min")):
         return 60
-    if re.search(r"\bчас\b|\b(an|one)?\s*hour\b|\bun['’]?\s*ora\b", t):
-        return MAX_AUTO
+    if token in ("h", "ora", "ore") or token.startswith(("час", "hour")):
+        return 3600
+    return None
+
+
+def _number(tokens, i):
+    """Число с позиции i («35», «тридцать пять») -> (значение или None, следующая позиция)."""
+    if i >= len(tokens):
+        return None, i
+    if tokens[i][0].isdigit():
+        return float(tokens[i]), i + 1
+    n = NUM_WORDS.get(tokens[i])
+    if n is None:
+        return None, i
+    if n >= 20 and i + 1 < len(tokens) and NUM_WORDS.get(tokens[i + 1], 10) < 10:
+        return n + NUM_WORDS[tokens[i + 1]], i + 2
+    return n, i + 1
+
+
+def _timed(tokens, i):
+    """Пара «число + единица» с позиции i -> (секунды, размер единицы, следующая позиция) или None."""
+    n, j = _number(tokens, i)
+    if n is None:
+        # «минута», «an hour»; итальянское «ora» само по себе значит «сейчас», поэтому только «un'ora»
+        if tokens[i] not in SINGLE_UNITS or (tokens[i] == "ora" and (i == 0 or tokens[i - 1] != "un")):
+            return None
+        n, j = 1, i
+    if j < len(tokens) and tokens[j] == "½":
+        n, j = n + 0.5, j + 1
+    size = _unit(tokens[j]) if j < len(tokens) else None
+    if size is None:
+        return None
+    total, j = n * size, j + 1
+    if j < len(tokens) and tokens[j] == "½":
+        total, j = total + size / 2, j + 1
+    return total, size, j
+
+
+def parse_duration(text):
+    """'две минуты' / '1 минута 30 секунд' / 'четверть часа' / 'минута тридцать' -> секунды (10..3600) или None."""
+    t = text.lower().replace(",", ".")
+    for rx, to in PHRASES:
+        t = rx.sub(to, t)
+    tokens = re.findall(r"\d+(?:\.\d+)?|½|[a-zа-яё]+|[-–—]", t)
+    i = 0
+    while i + 2 < len(tokens):          # диапазон «2-3 минуты», «две или три»: берём меньшее, это безопаснее
+        if tokens[i + 1] in RANGE_WORDS and _number(tokens, i)[0] is not None and _number(tokens, i + 2)[0] is not None:
+            del tokens[i + 1:_number(tokens, i + 2)[1]]
+        i += 1
+    tokens = [x for x in tokens if x not in ("-", "–", "—")]
+
+    def clamp(sec):
+        return max(10, min(MAX_AUTO, int(sec)))
+
+    for i in range(len(tokens)):
+        found = _timed(tokens, i)
+        if not found:
+            continue
+        total, size, j = found
+        while size > 1 and j < len(tokens):      # продолжение: часы -> минуты -> секунды, строго по убыванию
+            k = j + 1 if tokens[j] in JOINERS else j
+            if k >= len(tokens):
+                break
+            more = _timed(tokens, k)
+            if more and more[1] < size:
+                total, size, j = total + more[0], more[1], more[2]
+                continue
+            n, after = _number(tokens, k)
+            if not more and n is not None and after == len(tokens):   # «минута тридцать», «час двадцать»
+                total += n * size / 60
+            break
+        return clamp(total)
+    for i in range(len(tokens)):                  # единицы нет: до десяти считаем минутами, больше — секундами
+        n, _ = _number(tokens, i)
+        if n is not None:
+            return clamp(n * 60 if n <= 10 else n)
     return None
 
 
@@ -162,7 +229,10 @@ class Assistant:
         if st and time.time() - st[2] > 60:
             st = self.auto_state = None
         if st:
-            if CANCEL_RX.search(text) and len(text) < 40:
+            # на вопрос о времени фраза, начинающаяся со «стоп», без времени — тоже отказ
+            refused = REFUSE_RX.match(text) or (
+                st[0] == "time" and STOP_RX.match(text) and parse_duration(text) is None)
+            if refused or (CANCEL_RX.search(text) and len(text) < 40):
                 self.auto_state = None
                 self._say(tx["cancel"])
                 return True
@@ -198,12 +268,15 @@ class Assistant:
         if self.auto_running:
             self._say(tx["busy"])
             return
+        self.auto_state = None      # запуск с вкладки закрывает незаданный до конца вопрос из чата
         self.auto_running = True
         seconds = max(10, min(MAX_AUTO, int(seconds)))
         self._say(tx["start"].format(a=address_for(self.cfg.data), s=seconds))
         threading.Thread(target=self._auto_thread, args=(task, seconds), daemon=True).start()
 
     def stop_auto(self):
+        """Кнопки «Стоп» и «Замолчать»: останавливают задачу и снимают ожидающий вопрос о ней."""
+        self.auto_state = None
         self.automator.stop()
 
     def _auto_thread(self, task, seconds):
