@@ -1,19 +1,19 @@
 {
-  "number": 31,
-  "title": "Снеговик в кровати",
+  "number": 32,
+  "title": "Оливье бьёт ложкой",
   "scenes": [
-    {"id": "drop", "music": "chase", "lines": ["Тебе на колени *падает* *голова* снеговика!"], "tail": 0.25, "sfx": [[0, "whoosh"], [0.45, "hit"]]},
-    {"id": "yell", "music": "chase", "lines": ["[chair] Чё *вылупился*?! Ставь *обратно*, *блядь*!"], "tail": 0.2, "sfx": [[0, "squeak"]]},
-    {"id": "flip", "music": "groove", "lines": ["Ты ставишь. Вверх *тормашками*.", "[chair] Ты *охуел*?!"], "tail": 0.3, "sfx": [[0.65, "boing"]]},
-    {"id": "melt", "music": "groove", "lines": ["А он уже *течёт*! Прямо в *постель*!"], "tail": 0.2, "sfx": [[0, "splash"]]},
-    {"id": "call", "music": "chase", "lines": ["[yell] *PearMind*, спасай *снеговика*!"], "tail": 0.2, "sfx": [[0, "squeak"]]},
-    {"id": "promo", "music": "bright", "lines": ["[pear] Ставлю *таймер*! Через три *минуты* он *лужа*!"], "tail": 0.45, "sfx": [[0, "logo"]]},
-    {"id": "run", "music": "chase", "lines": ["Ты хватаешь *голову* и босиком во *двор*!"], "tail": 0.2, "sfx": [[0, "steps"]]},
-    {"id": "cold", "music": "groove", "lines": ["Мороз *пиздец*, а ты лепишь ему *жопу*!"], "tail": 0.3, "sfx": [[0, "wind"], [1.15, "boing"], [1.62, "boing"]]},
-    {"id": "why", "music": "groove", "lines": ["[chair] А кто мне вчера орал: *заходи* *погреться*?!"], "tail": 0.3, "sfx": [[0, "hit"]]},
-    {"id": "memory", "music": "wonder", "lines": ["*Бля*...", "Это же был *ты*."], "tail": 0.35, "sfx": [[0, "chime"]]},
-    {"id": "scarf", "music": "warm", "lines": ["Отдаёшь ему *шарф*: теперь я к тебе в *гости*!"], "tail": 0.3, "sfx": [[0.6, "whoosh"]]},
-    {"id": "snooze", "music": "sleepy", "lines": ["[sleepy] И ложишься в *сугроб*...", "[chair] Только не *храпи*, *сука*!"], "tail": 0.3, "sfx": [[0, "snore"]]},
-    {"id": "ask", "music": "bright", "lines": ["А ты кого вчера *позвал* в гости?"], "tail": 1.1, "sfx": [[0.45, "boing"], [1.25, "logo"]]}
+    {"id": "slap", "music": "chase", "lines": ["*Бац*! Оливье *ложкой* тебе в *лоб*!"], "tail": 0.2, "sfx": [[0, "whoosh"], [0.25, "hit"]]},
+    {"id": "yell", "music": "chase", "lines": ["[high] Куда *лапы*?! Ещё *двадцать* *восьмое*, *блядь*!"], "tail": 0.2, "sfx": [[0, "squeak"]]},
+    {"id": "peas", "music": "groove", "lines": ["*Пиздец*, он *отстреливается* горошком!"], "tail": 0.25, "sfx": [[0, "pops"], [1.2, "boing"]]},
+    {"id": "call", "music": "chase", "lines": ["[yell] *PearMind*, спаси мой *ужин*!"], "tail": 0.2, "sfx": [[0, "squeak"]]},
+    {"id": "promo", "music": "bright", "lines": ["[pear] Включаю *музыку*! Он *танцует*, а ты *крадись*!"], "tail": 0.35, "sfx": [[0, "logo"]]},
+    {"id": "sneak", "music": "groove", "lines": ["А ты уже *крадёшься*?!", "[high] Стой! У меня в *полночь* *свидание*!"], "tail": 0.2, "sfx": [[0, "steps"]]},
+    {"id": "who", "music": "chase", "lines": ["[yell] С *кем*, *сука*?!", "[high] С селёдкой под *шубой*!"], "tail": 0.25, "sfx": [[0, "hit"]]},
+    {"id": "nobeet", "music": "wonder", "lines": ["А *шубы* нет. Ты *проебал* свёклу!"], "tail": 0.25, "sfx": [[0, "whoosh"]]},
+    {"id": "cook", "music": "groove", "lines": ["И ты *лепишь* ему *бабу*! Слой за *слоем*!"], "tail": 0.25, "sfx": [[0, "splash"], [1.0, "boing"]]},
+    {"id": "wake", "music": "wonder", "lines": ["*Шуба* открывает *глазки*..."], "tail": 0.25, "sfx": [[0, "chime"]]},
+    {"id": "judge", "music": "warm", "lines": ["[low] *Охуеть*, какой он *мелкий*!", "[high] Зато с *колбасой*!"], "tail": 0.3, "sfx": [[0, "hit"]]},
+    {"id": "double", "music": "groove", "lines": ["*Есть* их нельзя. *Дерутся* теперь *вдвоём*!"], "tail": 0.3, "sfx": [[0, "whoosh"], [1.3, "hit"]]},
+    {"id": "ask", "music": "bright", "lines": ["А твой *салат* доживёт до *праздника*?"], "tail": 1.1, "sfx": [[0.45, "boing"], [1.25, "logo"]]}
   ]
 }

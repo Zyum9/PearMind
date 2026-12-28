@@ -1,0 +1,19 @@
+{
+  "number": 32,
+  "title": "Оливье бьёт ложкой",
+  "scenes": [
+    {"id": "slap", "music": "chase", "lines": ["*Бац*! Оливье *ложкой* тебе в *лоб*!"], "tail": 0.2, "sfx": [[0, "whoosh"], [0.25, "hit"]]},
+    {"id": "yell", "music": "chase", "lines": ["[high] Куда *лапы*?! Ещё *двадцать* *восьмое*, *блядь*!"], "tail": 0.2, "sfx": [[0, "squeak"]]},
+    {"id": "peas", "music": "groove", "lines": ["*Пиздец*, он *отстреливается* горошком!"], "tail": 0.25, "sfx": [[0, "pops"], [1.2, "boing"]]},
+    {"id": "call", "music": "chase", "lines": ["[yell] *PearMind*, спаси мой *ужин*!"], "tail": 0.2, "sfx": [[0, "squeak"]]},
+    {"id": "promo", "music": "bright", "lines": ["[pear] Включаю *музыку*! Он *танцует*, а ты *крадись*!"], "tail": 0.35, "sfx": [[0, "logo"]]},
+    {"id": "sneak", "music": "groove", "lines": ["А ты уже *крадёшься*?!", "[high] Стой! У меня в *полночь* *свидание*!"], "tail": 0.2, "sfx": [[0, "steps"]]},
+    {"id": "who", "music": "chase", "lines": ["[yell] С *кем*, *сука*?!", "[high] С селёдкой под *шубой*!"], "tail": 0.25, "sfx": [[0, "hit"]]},
+    {"id": "nobeet", "music": "wonder", "lines": ["А *шубы* нет. Ты *проебал* свёклу!"], "tail": 0.25, "sfx": [[0, "whoosh"]]},
+    {"id": "cook", "music": "groove", "lines": ["И ты *лепишь* ему *бабу*! Слой за *слоем*!"], "tail": 0.25, "sfx": [[0, "splash"], [1.0, "boing"]]},
+    {"id": "wake", "music": "wonder", "lines": ["*Шуба* открывает *глазки*..."], "tail": 0.25, "sfx": [[0, "chime"]]},
+    {"id": "judge", "music": "warm", "lines": ["[low] *Охуеть*, какой он *мелкий*!", "[high] Зато с *колбасой*!"], "tail": 0.3, "sfx": [[0, "hit"]]},
+    {"id": "double", "music": "groove", "lines": ["*Есть* их нельзя. *Дерутся* теперь *вдвоём*!"], "tail": 0.3, "sfx": [[0, "whoosh"], [1.3, "hit"]]},
+    {"id": "ask", "music": "bright", "lines": ["А твой *салат* доживёт до *праздника*?"], "tail": 1.1, "sfx": [[0.45, "boing"], [1.25, "logo"]]}
+  ]
+}

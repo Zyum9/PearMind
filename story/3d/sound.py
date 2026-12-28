@@ -30,7 +30,7 @@ keep = {key(*q) for q in LINES}
 for f in os.listdir('voice/takes'):
     if f.split('.')[0] not in keep: os.remove('voice/takes/' + f)
 # Swearing is spoken in full, captions hide the middle letters
-BAD = re.compile(r'^(?:на|по|о|за|вы|у|от|до|пере|при|про|раз|рас|ни|с|съ|об|объ|въ|изъ|разъ|отъ|подъ|долбо)?(?:ху[йяеёиюл]|пизд|бля(?:д|т|$)|[её]б(?:а|о|у|и|л|н|т|ш|$))', re.I)
+BAD = re.compile(r'^(?:на|по|о|за|вы|у|от|до|пере|при|про|раз|рас|ни|с|съ|об|объ|въ|изъ|разъ|отъ|подъ|долбо)?(?:ху[йяеёиюл]|пизд|бля(?:д|т|$)|[её]б(?:а|о|у|и|л|н|т|ш|$)|сук(?:а|и|у)(?![а-яё]))', re.I)
 def mask(w):
     m = re.match(r'(\W*)([\w-]+)(.*)', w, re.S)
     if not m or not BAD.match(m[2]): return w

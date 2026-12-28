@@ -453,3 +453,39 @@ export class Snowman extends THREE.Group { // feet at y=0, about 2.05 high at si
   melt(k) { this.body.scale.set(1 + .28 * k, 1 - .3 * k, 1 + .28 * k); this.head.position.y = this.neck.y * (1 - .3 * k); return this; }
 }
 Snowman.prototype.setFace = Person.prototype.setFace;
+
+// ---------- episode 32: a bowl of olivier and a dressed herring, both alive and armed with spoons ----------
+export function spoon() { const g = new THREE.Group(), m = mat('#dfe6f0', { roughness: .22, metalness: .55, emissive: '#5a6478', emissiveIntensity: .25 }); cyl(.028, .022, .46, 7, m, 0, .17, 0, g); const s = ico(1, 2, m, 0, .47, 0, g); s.scale.set(.115, .15, .045); return g; }
+function noodleArms(o, par, col, px, py, pz) { // two stretchy arms; o.hand(i, point in o's space, spoonTilt)
+  const m = mat(col, { roughness: .6 }); o.hands = [-1, 1].map(k => { const from = V(k * px, py, pz), a = cyl(.04, .05, 1, 7, m, 0, 0, 0, par), h = ico(.085, 1, m, 0, 0, 0, par), sp = spoon(); par.add(sp); return { from, a, h, sp }; });
+  o.hand = (i, p, tilt = 0, withSpoon = true) => { const q = o.hands[i], d = p.clone().sub(q.from), L = Math.max(.01, d.length()); q.a.position.copy(q.from).addScaledVector(d, .5); q.a.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize()); q.a.scale.y = L; q.h.position.copy(p); q.sp.position.copy(p); q.sp.rotation.set(0, 0, tilt); q.sp.visible = withSpoon; return o; };
+  [0, 1].forEach(i => o.hand(i, V((i ? 1 : -1) * (px + .3), py + .25, pz), (i ? -1 : 1) * .3));
+}
+export class Salad extends THREE.Group { // a basin of olivier with a face; feet y=0, about 1.2 high at size 1
+  constructor({ size = 1, seed = 61 } = {}) {
+    super(); this.o = { seed, skin: '#fbeec2' }; this.scale.setScalar(size); const r = rng(seed), b = this.body = new THREE.Group(); this.add(b);
+    const enamel = mat('#2f7fd8', { roughness: .25, side: THREE.DoubleSide, emissive: '#123a70', emissiveIntensity: .25 });
+    mesh(new THREE.LatheGeometry([[0, 0], [.4, .0], [.56, .1], [.66, .36]].map(([x, y]) => new THREE.Vector2(x, y)), 18), enamel, 0, 0, 0, b); mesh(new THREE.TorusGeometry(.66, .032, 6, 24), '#ffffff', 0, .36, 0, b).rotation.x = Math.PI / 2; for (let i = 0; i < 7; i++) { const a = -1.2 + i * .4; ico(.035, 0, '#ffffff', Math.sin(a) * .57, .17, Math.cos(a) * .57, b); }
+    const hd = this.head = new THREE.Group(); hd.position.y = .68; b.add(hd); const k = this.core = new THREE.Group(); k.scale.set(1.7, 1.5, 1.4); hd.add(k);
+    const hg = new THREE.IcosahedronGeometry(1, 3); hg.scale(HX, HY, HZ); mesh(hg, mat('#fbeec2', { emissive: '#c8a860', emissiveIntensity: .12 }), 0, 0, 0, k);
+    const cols = ['#6fc23a', '#ff8a2a', '#ffd866', '#ff7f98', '#5a8a2c', '#fff4cc'];
+    for (let i = 0; i < 190; i++) { const y = r() * 1.55 - .55, a = r() * 6.283, q = Math.sqrt(Math.max(0, 1 - y * y)), n = [Math.sin(a) * q, y, Math.cos(a) * q]; if (n[2] > .25 && n[1] < .62) continue; const c = i % 6, p = [n[0] * HX * 1.02, n[1] * HY * 1.02, n[2] * HZ * 1.02]; const o = c === 0 ? ico(.033, 1, cols[c], ...p, k) : box(.056, .056, .056, cols[c], ...p, k); o.rotation.set(r() * 3, r() * 3, r() * 3); }
+    for (let i = 0; i < 7; i++) { const c = mesh(new THREE.ConeGeometry(.02, .19, 4), '#3f9a3a', (r() - .5) * .18, HY + .06, (r() - .5) * .12, k); c.rotation.z = (r() - .5) * 1.6; c.rotation.x = (r() - .5) * .8; }
+    const fc = new THREE.Group(); k.add(fc); faceOn(this, fc, '#fbeec2', '#8a5a1a'); noodleArms(this, b, '#ff8a2a', .62, .34, .12);
+  }
+}
+export class Shuba extends THREE.Group { // herring under a fur coat: a wide beet-pink lady on an oval dish, about 1.2 high at size 1
+  constructor({ size = 1, seed = 67 } = {}) {
+    super(); this.o = { seed, skin: '#cc2f74' }; this.scale.setScalar(size); const r = rng(seed), b = this.body = new THREE.Group(); this.add(b);
+    const dish = cyl(.82, .72, .07, 24, mat('#f4f0ea', { roughness: .25 }), 0, .035, 0, b); dish.scale.z = .72; for (const [y, c, s] of [[.1, '#9aa6b8', .74], [.17, '#fbeec2', .72], [.24, '#ff8a2a', .7]]) { const q = cyl(s, s, .07, 22, c, 0, y, 0, b); q.scale.z = .68; }
+    const hd = this.head = new THREE.Group(); hd.position.y = .66; b.add(hd); const k = this.core = new THREE.Group(); k.scale.set(2.0, 1.55, 1.45); hd.add(k);
+    const hg = new THREE.IcosahedronGeometry(1, 3); hg.scale(HX, HY, HZ); mesh(hg, mat('#cc2f74', { roughness: .7, emissive: '#7a0f3e', emissiveIntensity: .22 }), 0, 0, 0, k);
+    for (let i = 0; i < 170; i++) { const y = r() * 1.5 - .5, a = r() * 6.283, q = Math.sqrt(Math.max(0, 1 - y * y)), n = [Math.sin(a) * q, y, Math.cos(a) * q]; if (n[2] > .3 && n[1] < .6) continue; const o = box(.075, .016, .016, ['#a3155a', '#e24a90', '#8a0f48'][i % 3], n[0] * HX * 1.01, n[1] * HY * 1.01, n[2] * HZ * 1.01, k); o.rotation.set(r() * 3, r() * 3, r() * 3); }
+    for (let i = 0; i < 13; i++) { const c = mesh(new THREE.ConeGeometry(.022, .22, 4), '#3f9a3a', (i / 12 - .5) * .34, HY + .03 - Math.abs(i / 12 - .5) * .12, (r() - .5) * .1, k); c.rotation.z = -(i / 12 - .5) * 2.4; }
+    const bow = new THREE.Group(); bow.position.set(.19, HY - .01, .12); bow.rotation.z = -.4; k.add(bow); for (const s of [-1, 1]) { const c = mesh(new THREE.ConeGeometry(.06, .13, 6), '#ffd23f', s * .065, 0, 0, bow); c.rotation.z = s * Math.PI / 2; } ico(.035, 1, '#ffb13c', 0, 0, .02, bow);
+    const fc = new THREE.Group(); k.add(fc); faceOn(this, fc, '#cc2f74', '#3a0a22'); this.face.cheeks.forEach(c => { c.material.color.set('#ff9ac0'); }); noodleArms(this, b, '#e24a90', .72, .36, .1);
+  }
+}
+Salad.prototype.setFace = Shuba.prototype.setFace = Person.prototype.setFace;
+export function heart(col = '#ff4f7a', s = 1) { const g = new THREE.Group(), m = glow(col, 1.5); for (const k of [-1, 1]) ico(.075, 2, m, k * .052, .035, 0, g); const c = mesh(new THREE.ConeGeometry(.118, .15, 12), m, 0, -.055, 0, g); c.rotation.x = Math.PI; g.scale.setScalar(s); g.traverse(o => { o.castShadow = false; }); return g; }
+export function note(col = '#7dffea') { const g = new THREE.Group(), m = glow(col, 1.6); ico(.07, 1, m, 0, 0, 0, g).scale.set(1.25, .85, .6); box(.022, .26, .02, m, .07, .13, 0, g); const f = box(.12, .035, .02, m, .12, .24, 0, g); f.rotation.z = -.5; g.traverse(o => { o.castShadow = false; }); return g; }
