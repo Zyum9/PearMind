@@ -1,185 +1,252 @@
-// Episode 33: your eyebrows quit. They walk off to your boss because you have been frowning at them all year.
+// Episode 34: a tiny grandpa fishes off your nose into your coffee mug. He hooks a shark, because you have not washed the mug since summer.
 import * as E from './engine.js';
-const { THREE, V, C, Person, Pear, Brow, pose, mood, mix, mixMood, add, seg, ease, lerp, clamp, back, rng, wob, shot } = E;
+const { THREE, V, C, Person, Pear, pose, mood, mix, mixMood, seg, ease, lerp, clamp, back, rng, shot } = E;
 
-const HERO = { top: '#7b63e8', pants: '#2f3560', hair: '#5a2a22', skin: '#f6c3a0', shoes: '#ffd23f', size: 1.08, seed: 57, scarf: '#ffcf4a' };
-const BOSS = { top: '#2c3e66', pants: '#222a44', hair: '#9aa0ac', skin: '#eeb08c', style: 'bald', size: 1, seed: 23, scarf: '#d8343f' };
+const HERO = { top: '#ff7a59', pants: '#3a3560', hair: '#2b2440', skin: '#f5bd97', shoes: '#f4ede0', size: 1, seed: 41, scarf: '#ffe066' };
+const GRANDPA = { top: '#7d9a4a', pants: '#5a4632', hair: '#f2f0ea', skin: '#e89a74', shoes: '#3a2a20', style: 'grey', size: .2, seed: 77, scarf: '#d8a84a' };
 const mouth = (a, base = .06) => base + .94 * a;
 const bang = (t, a, k = 17) => t > a ? Math.exp(-(t - a) * 5) * Math.sin((t - a) * k) : 0;
-const MAD = { smile: -.7, open: 1.05 };
-// a person without his own eyebrows
-const person = (s, o, x = 0, z = 0, ry = 0) => { const p = E.redEyes(new Person(o)).at(x, z, ry); p.face.brows.forEach(q => { q.m.visible = false; }); s.add(p); return p; };
-const hero = (s, x = 0, z = 0, ry = 0) => person(s, HERO, x, z, ry);
-const brow = (i, size) => new Brow({ side: i ? 1 : -1, seed: 71 + i, size });
-const ON = [[-.14, .115, .32], [.14, .115, .32]], STACHE = [[-.092, -.1, .345], [.092, -.1, .345]];
-// put eyebrow i on a face at one of the spots above
-const wear = (q, p, spot, i, size = .24, roll = 0) => { p.skull.add(q); q.bare(); q.scale.setScalar(size); q.position.set(spot[i][0], spot[i][1] - .29 * size, spot[i][2]); q.rotation.set(0, (i ? 1 : -1) * .36, roll); return q; };
-const atSkull = (p, v) => { p.updateMatrixWorld(true); return p.skull.localToWorld(V(...v)); };
-const talkBrow = (q, t, a, o = {}) => q.stone({ ...MAD, mouth: mouth(a), lookY: o.lookY ?? .1, lookX: o.lookX ?? 0 }, t + (o.ph || 0), { lid: o.lid ?? [.18, .1], red: 0, pupil: o.pupil ?? .85 });
+const UP = V(0, 1, 0);
+// a thin stick (rod or fishing line) stretched between two points
+const stick = (s, r, col) => { const m = E.cyl(r, r, 1, 5, col, 0, 0, 0, s); m.castShadow = false; m.span = (a, b) => { const d = b.clone().sub(a), L = d.length() || .001; m.position.copy(a).addScaledVector(d, .5); m.scale.set(1, L, 1); m.quaternion.setFromUnitVectors(UP, d.divideScalar(L)); }; return m; };
+const world = (o, x, y, z) => { o.updateWorldMatrix(true, false); return o.localToWorld(V(x, y, z)); };
 
-// ---------- the bathroom: mint tiles, a coral sink, a morning window ----------
-function bath() {
-  const s = new THREE.Scene(), cam = E.camera(37), g = new THREE.Group(), r = rng(33); s.background = C('#2a7f86');
-  E.box(8, 5, .14, '#4fc4bc', 0, 2.5, -1.35, g); for (let y = 0; y < 12; y++) for (let x = 0; x < 18; x++) E.box(.33, .33, .04, C('#8fe6d6').multiplyScalar(.86 + r() * .22), -3.06 + x * .36, .2 + y * .36, -1.27, g);
-  for (let i = 0; i < 16; i++) E.box(.5, .1, 6, C('#d9825c').multiplyScalar(.85 + r() * .28), -4 + i * .53, -.05, .8, g);
-  E.box(.9, 1.0, .08, '#fff6e6', .86, 2.25, -1.24, g); E.box(.78, .88, .04, E.glow('#ffd98a', 1.15), .86, 2.25, -1.19, g); E.box(.04, .88, .03, '#fff6e6', .86, 2.25, -1.16, g); E.box(.78, .04, .03, '#fff6e6', .86, 2.25, -1.16, g);
-  E.box(.8, .06, .24, '#fff6e6', -.82, 1.72, -1.15, g); for (const [x, c] of [[-1.06, '#ff7a8a'], [-.82, '#ffd23f'], [-.58, '#7b63e8']]) { E.cyl(.08, .065, .17, 10, c, x, 1.84, -1.15, g); const t = E.cyl(.012, .012, .24, 5, '#ffffff', x + .02, 2.0, -1.15, g); t.rotation.z = -.25; E.box(.03, .06, .025, c, x + .055, 2.12, -1.15, g); }
-  E.box(.55, .05, .06, '#c9d2da', -.95, 2.62, -1.2, g); E.box(.42, .7, .07, '#ff8a7a', -.95, 2.28, -1.16, g); E.box(.43, .08, .08, '#fff1dc', -.95, 2.05, -1.155, g);
-  // the sink: a wide coral counter with a white bowl
-  E.box(1.7, .12, .72, '#ff9a86', 0, .84, .55, g); E.box(1.62, .7, .6, '#e86f66', 0, .43, .52, g); for (const x of [-.4, .4]) E.ico(.035, 1, '#ffd23f', x, .55, .84, g);
-  E.cyl(.27, .2, .08, 18, '#fbfdff', 0, .93, .42, g); E.cyl(.22, .17, .012, 18, '#bfe6f2', 0, .972, .42, g); E.cyl(.028, .034, .22, 8, '#e4ebf2', 0, 1.02, .2, g); E.box(.05, .045, .17, '#e4ebf2', 0, 1.12, .27, g);
-  E.cyl(.055, .055, .2, 9, '#5db0ff', .66, 1.0, .4, g); E.cyl(.02, .02, .06, 6, '#ffffff', .66, 1.13, .4, g);
+const hero = (s, x = 0, z = 0, ry = 0) => { const p = E.redEyes(new Person(HERO)).at(x, z, ry); s.add(p); return p; };
+function grandpa(s) {
+  const p = new Person(GRANDPA), w = E.glow('#e9e4da', .9);
+  // beard, moustache and a bucket hat
+  [[0, -.24, .27, .13], [-.11, -.2, .26, .095], [.11, -.2, .26, .095], [0, -.34, .22, .09]].forEach(([x, y, z, r]) => E.ico(r, 0, '#e6e1d6', x, y, z, p.skull));
+  E.cyl(.27, .33, .2, 10, '#d8b04a', 0, .33, -.02, p.skull); E.cyl(.47, .49, .035, 14, '#d8b04a', 0, .235, -.02, p.skull); E.cyl(.318, .318, .05, 10, '#7a4a2e', 0, .27, -.02, p.skull);
+  p.traverse(o => { o.castShadow = false; }); s.add(p); void w;
+  const rod = stick(s, .006, '#6b3f22'), line = stick(s, .0022, E.glow('#ffffff', 1.1));
+  p.rod = rod; p.line = line;
+  p.fish = (tip, end) => { const h = world(p.fR, 0, -p.fR.userData.L - .045, .02); rod.span(h, tip); line.span(tip, end); };
+  return p;
+}
+// sit the grandpa on the hero's nose
+const onNose = (g, h, dy = 0) => { const n = world(h.skull, 0, -.055, .37); g.position.set(n.x, n.y + .03 + dy, n.z + .035); };
+const SIT = t => ({ ...pose.sit(t), lean: .12, hx: .02, aR: 1.25, eR: .5, zR: .2, wR: 0, aL: .9, eL: 1.2, zL: -.05 });
+const talkG = (g, t, a, m = {}) => g.setFace({ smile: -.4, tilt: -.6, open: 1.15, ...m, mouth: mouth(a) }, t);
+
+function shark(s) {
+  const g = new THREE.Group(), sk = '#5f86b8', dk = '#46668f';
+  const body = E.ico(1, 2, sk, 0, 0, 0, g); body.scale.set(.52, .235, .2);
+  const belly = E.ico(1, 2, '#f4f1ea', .05, -.065, 0, g); belly.scale.set(.46, .19, .207);
+  const fin = (x, y, z, r, h, rx, rz, col = dk) => { const c = E.mesh(new THREE.ConeGeometry(r, h, 4), col, x, y, z, g); c.rotation.set(rx, 0, rz); c.scale.z = .3; return c; };
+  fin(-.06, .3, 0, .13, .3, 0, .45); fin(.05, -.13, .2, .1, .3, 1.9, -.7); fin(.05, -.13, -.2, .1, .3, -1.9, -.7);
+  const tail = new THREE.Group(); tail.position.x = -.47; g.add(tail);
+  const st = E.cyl(.03, .1, .24, 6, sk, -.08, 0, 0, tail); st.rotation.z = Math.PI / 2;
+  for (const k of [1, -1]) { const c = E.mesh(new THREE.ConeGeometry(.09, .32, 4), dk, -.24, k * .13, 0, tail); c.rotation.z = k > 0 ? .7 : Math.PI - .7; c.scale.z = .3; }
+  const eyes = [-1, 1].map(k => { const e = new THREE.Group(); e.position.set(.29, .085, k * .17); e.rotation.y = k * .25; g.add(e); E.ico(.075, 2, E.glow('#ffffff', .95), 0, 0, 0, e); const p = E.ico(.034, 1, '#140a14', .02, -.005, k * .062, e); const b = E.box(.17, .033, .05, '#24344e', .005, .09, k * .045, e); b.rotation.z = -.45; return { e, p, b }; });
+  // the mouth: a dark gape with two rows of teeth
+  const jaw = new THREE.Group(); jaw.position.set(.28, -.09, 0); g.add(jaw);
+  const gape = E.ico(1, 1, '#4a1420', .08, 0, 0, jaw); gape.scale.set(.19, .055, .165);
+  for (let i = 0; i < 7; i++) for (const k of [-1, 1]) { const x = -.03 + i * .038, z = k * (.165 - (i / 7) ** 2 * .09); const up = E.mesh(new THREE.ConeGeometry(.018, .06, 4), '#ffffff', x, .035, z, jaw); up.rotation.x = Math.PI; E.mesh(new THREE.ConeGeometry(.016, .05, 4), '#ffffff', x + .018, -.035, z, jaw); }
+  g.traverse(o => { o.castShadow = false; }); s.add(g);
+  g.swim = (t, k = 1, open = .6) => { tail.rotation.y = Math.sin(t * 17) * .6 * k; jaw.scale.y = .5 + open * 1.5; eyes.forEach(q => q.e.scale.setScalar(1 + Math.sin(t * 9) * .04)); return g; };
+  g.nose = () => world(g, .5, -.08, 0);
+  g.tailEnd = () => world(g, -.66, 0, 0);
+  return g.swim(0);
+}
+// water drops thrown out of a point, deterministic
+function splash(s, n = 46, col = '#8a5a34') {
+  const o = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.022, 0), E.glow(col, 1.15), n), r = rng(19), d = [...Array(n)].map(() => [r() * 6.3, .2 + r() * .8, r(), r()]), M = new THREE.Matrix4(); o.frustumCulled = false; s.add(o);
+  o.at = (p, u, k = 1) => { d.forEach(([a, v, w, e], i) => { const q = u - w * .12, sz = q > 0 && q < .9 ? (.6 + e) * (1 - q / .9) : 0; M.makeScale(sz, sz * 1.5, sz).setPosition(p.x + Math.cos(a) * v * q * .9 * k, p.y + (1.5 + e) * v * q * k - 2.4 * q * q * k, p.z + Math.sin(a) * v * q * .5 * k); o.setMatrixAt(i, M); }); o.instanceMatrix.needsUpdate = true; };
+  o.at(V(0, 0, 0), 0); return o;
+}
+const cup = (s, col = '#fff1dc', dirty = false) => { const m = E.mug(col); m.scale.setScalar(1.45); s.add(m); if (dirty) { const r = rng(5); for (let i = 0; i < 44; i++) { const a = i * 2.39996, y = i < 30 ? -.07 + r() * .08 : .02 + r() * .06; const q = E.ico(.006 + r() * .012, 0, i % 3 ? '#5d8a3c' : '#9bb04a', Math.sin(a) * (.078 + y * .06), y, Math.cos(a) * (.078 + y * .06), m); q.scale.y = .6; } for (let i = 0; i < 9; i++) { const a = i * .7; E.ico(.016 + r() * .012, 0, '#8fae44', Math.sin(a) * .07, .082, Math.cos(a) * .07, m); } } m.traverse(o => { o.castShadow = false; }); return m; };
+// both arms forward, holding something at the chest
+const HOLD = t => ({ ...pose.idle(t), aL: .72, aR: .72, zL: -.04, zR: -.04, eL: 1.05, eR: 1.05, wL: -.2, wR: -.2 });
+
+// ---------- the room: teal wall, a big sunset over a lake in the window, a warm lamp ----------
+function room() {
+  const s = new THREE.Scene(), cam = E.camera(37), g = new THREE.Group(), r = rng(34); s.background = C('#173f52');
+  E.box(8, 5, .14, '#22687a', 0, 2.5, -1.7, g); for (let i = 0; i < 17; i++) E.box(.05, 5, .02, '#2b7a8a', -3.8 + i * .48, 2.5, -1.62, g);
+  for (let i = 0; i < 16; i++) E.box(.5, .1, 6, C('#8a5240').multiplyScalar(.85 + r() * .28), -4 + i * .53, -.05, .8, g);
+  // window with the sunset
+  E.box(1.42, 1.36, .08, '#fbe7cc', -.55, 2.15, -1.6, g);
+  ['#7a5ab8', '#d8628c', '#ff8a5a', '#ffc066'].forEach((c, i) => E.box(1.28, .23, .03, E.glow(c, .9), -.55, 2.66 - i * .23, -1.55, g));
+  E.box(1.28, .3, .03, E.glow('#2f6f9a', .85), -.55, 1.66, -1.55, g); E.cyl(.17, .17, .02, 18, E.glow('#ffe9a0', 1.5), -.75, 1.9, -1.52, g).rotation.x = Math.PI / 2;
+  for (let i = 0; i < 6; i++) E.box(.24 - i * .025, .016, .01, E.glow('#ffd27a', 1.1), -.75 + (r() - .5) * .08, 1.78 - i * .04, -1.5, g);
+  E.box(.045, 1.24, .04, '#fbe7cc', -.55, 2.15, -1.5, g); E.box(1.28, .045, .04, '#fbe7cc', -.55, 2.15, -1.5, g);
+  // shelf with jars, a float and a tin fish
+  E.box(1.0, .06, .26, '#8a5240', .95, 2.22, -1.5, g); [['#ffd23f', .12], ['#ff6f6a', .09], ['#7ee0c0', .11]].forEach(([c, rr], i) => { E.cyl(rr, rr, .26, 9, c, .62 + i * .27, 2.38, -1.5, g); E.cyl(rr * .7, rr * .7, .05, 9, '#fff1dc', .62 + i * .27, 2.53, -1.5, g); });
+  E.ico(.09, 1, '#ff5a4a', 1.0, 2.82, -1.55, g); E.ico(.089, 1, '#fff1dc', 1.0, 2.76, -1.55, g);
+  // floor lamp
+  E.cyl(.02, .02, 1.7, 5, '#2c2f45', 1.22, .85, -1.1, g); E.cyl(.14, .25, .28, 10, E.glow('#ffd08a', 1.15), 1.22, 1.78, -1.1, g);
   s.add(E.bake(g, .04));
-  const mo = E.motes(50, [2.6, 2.6, 1.6], { col: '#e8fbff', k: 1.8, size: .014, rise: .1 }); s.add(mo);
-  E.sunLight(s, V(.6, .7, .7), '#fff0d0', 1.6, { target: V(0, 1.2, 0), area: 3.5 }); E.ambient(s, '#fff2e8', '#3f8a94', 1.15); E.rimLight(s, V(-.5, .5, 4), '#fff2ec', 1.0); E.rimLight(s, V(-2, 1.2, -.5), '#ffc070', 1.4);
+  const mo = E.motes(45, [3, 2.8, 1.8], { col: '#ffd8a0', k: 2, size: .012, rise: .07 }); s.add(mo);
+  E.sunLight(s, V(-.55, .6, .75), '#ffd9b0', 1.55, { target: V(0, 1.2, 0), area: 4 }); E.ambient(s, '#ffe8dc', '#2f5a78', 1.15); E.rimLight(s, V(.3, .4, 4), '#fff0e6', 1.0); E.rimLight(s, V(2, 1.2, -.5), '#ff9a6a', 1.5); E.rimLight(s, V(-2, 1.5, -.6), '#7ab8ff', .9);
+  const lamp = new THREE.PointLight('#ffc070', 2.5, 4, 1.5); lamp.position.set(1.0, 1.75, -.7); s.add(lamp);
   return { s, cam, tick(t) { mo.tick(t); } };
 }
-const BATH = { fog: '#2f8f96', fogSun: '#ffe0b0', fogD: .003, fogH: 0, sun: V(.6, .7, .6), bloom: .2, bloomTh: 1.1, ex: 1.06, sat: 1.16, lift: '#06222a', vig: .34, capY: .8 };
-
-// ---------- the home office: warm yellow wall, a wooden desk, morning sun ----------
-function office({ gold = false } = {}) {
-  const s = new THREE.Scene(), cam = E.camera(37), g = new THREE.Group(), r = rng(34); s.background = C('#c96a3a');
-  E.box(8, 5, .14, '#f0a84a', 0, 2.5, -1.5, g); for (let i = 0; i < 17; i++) E.box(.07, 5, .02, '#f7bc62', -3.8 + i * .48, 2.5, -1.42, g);
-  for (let i = 0; i < 16; i++) E.box(.5, .1, 6, C('#8a5a48').multiplyScalar(.85 + r() * .28), -4 + i * .53, -.05, .8, g);
-  E.box(1.0, 1.15, .08, '#fff6e6', -.82, 2.35, -1.4, g); E.box(.86, 1.02, .04, E.glow(gold ? '#ffe9a0' : '#9fdcff', 1.1), -.82, 2.35, -1.35, g); E.box(.04, 1.02, .03, '#fff6e6', -.82, 2.35, -1.31, g); E.box(.86, .04, .03, '#fff6e6', -.82, 2.35, -1.31, g);
-  E.box(.95, .06, .26, '#7a4a3a', .9, 2.3, -1.3, g); ['#5db0ff', '#ff6f6a', '#38b8a0', '#7b63e8', '#ffd23f'].forEach((c, i) => E.box(.1, .34 + (i % 3) * .06, .2, c, .58 + i * .13, 2.5 + (i % 3) * .03, -1.3, g));
-  E.cyl(.14, .1, .22, 10, '#d85a4a', 1.15, .92, -.1, g); for (let i = 0; i < 7; i++) { const a = i * 2.4; E.ico(.09, 0, i % 2 ? '#3fae6a' : '#2f8f58', 1.15 + Math.sin(a) * .1, 1.1 + i * .045, -.1 + Math.cos(a) * .08, g); }
-  E.box(2.9, .09, .95, '#b8744c', 0, .755, .35, g); E.box(2.9, .22, .05, '#94583a', 0, .6, .8, g);
-  s.add(E.bake(g, .04));
-  const mo = E.motes(45, [3, 2.8, 1.8], { col: '#fff0c0', k: 2, size: .012, rise: .07 }); s.add(mo);
-  E.sunLight(s, V(-.6, .75, .65), '#ffe6b8', 1.55, { target: V(0, 1.1, 0), area: 4 }); E.ambient(s, '#fff0e0', '#9a5048', 1.1); E.rimLight(s, V(.4, .5, 4), '#fff0e6', 1.0); E.rimLight(s, V(2, 1.3, -.6), '#8fd0ff', 1.3);
-  return { s, cam, tick(t) { mo.tick(t); } };
+const LOOK = { fog: '#1f5566', fogSun: '#ffb880', fogD: .003, fogH: 0, sun: V(-.55, .6, .7), bloom: .2, bloomTh: 1.12, ex: 1.07, sat: 1.16, lift: '#061420', vig: .34, capY: .775 };
+function desk(s) { const g = new THREE.Group(); E.box(3.2, .09, .95, '#b8744c', 0, .755, .42, g); E.box(3.2, .24, .05, '#94583a', 0, .6, .87, g); s.add(E.bake(g, .04)); }
+// a monitor with a report on it: fill(k) types the lines, the little cursor follows
+function screen(s, x, y, z, ry, sc = .55) {
+  const m = E.monitor(1.5, 1.0, '#eef4ff'); m.position.set(x, y, z); m.rotation.y = ry; m.scale.setScalar(sc); s.add(m);
+  const head = E.sign('ОТЧЁТ', { w: .8, h: .22, bg: '#eef4ff', ink: '#d8343f', size: .8 }); head.position.set(0, .32, .075); m.add(head);
+  const lines = [0, 1, 2, 3].map(i => E.box(1, .085, .01, E.glow(i === 3 ? '#38b86a' : '#40508a', .9), 0, .09 - i * .15, .075, m));
+  const cur = E.mesh(new THREE.ConeGeometry(.06, .17, 3), E.glow('#ff4f7a', 1.2), 0, 0, .12, m); cur.rotation.z = .65;
+  m.traverse(o => { o.castShadow = false; });
+  m.fill = k => { let cx = -.6, cy = .09; lines.forEach((l, i) => { const u = clamp(k * 4 - i), w = 1.2 * (i === 2 ? .8 : 1) * u; l.visible = u > .01; l.scale.x = Math.max(.001, w); l.position.x = -.6 + w / 2; if (u > 0) { cx = -.6 + w; cy = .09 - i * .15; } }); cur.position.set(cx + .06, cy - .06, .12); };
+  m.fill(0); return m;
 }
-const OFF = { fog: '#b86a40', fogSun: '#ffe0a0', fogD: .003, fogH: 0, sun: V(-.6, .7, .6), bloom: .22, bloomTh: 1.1, ex: 1.05, sat: 1.16, lift: '#1c0c08', vig: .36, capY: .8 };
-const laptop = (s, x, z, ry) => { const g = new THREE.Group(); g.position.set(x, .8, z); g.rotation.y = ry; s.add(g); E.box(.5, .025, .34, '#cfd6e2', 0, .012, -.1, g); const lid = E.box(.5, .32, .022, '#cfd6e2', 0, .18, .1, g); lid.rotation.x = .12; E.ico(.03, 1, E.glow('#7dffea', 1.3), 0, .19, .125, g); return g; };
-// a video call: a screen of w x h with the boss in it, wearing your eyebrows
-function call(s, x, y, z, w, h, k = .62) {
-  const g = new THREE.Group(); g.position.set(x, y, z); s.add(g);
-  E.box(w + .1, h + .1, .06, '#221e34', 0, 0, -.2, g); E.box(w, h, .02, E.glow('#3f5fa8', .62), 0, 0, -.16, g).castShadow = false;
-  const b = E.redEyes(new Person({ ...BOSS, size: k })); [b.aL, b.aR, b.lL, b.lR].forEach(q => { q.visible = false; }); b.position.set(0, .12 * h - 1.385 * k, 0); g.add(b);
-  const q = [0, 1].map(i => wear(brow(i, 1), b, [[-.15, .2, .31], [.15, .2, .31]], i, .27));
-  const bar = E.box(w + .1, .1, .12, '#221e34', 0, -h / 2 - .02, .14, g); void bar;
-  g.traverse(o => { o.castShadow = false; }); return { g, b, q };
-}
-const bossFace = (c, t, a, proud = 1) => { c.b.stone({ smile: .9 * proud, mouth: mouth(a), brow: .4, lookY: .35 }, t + .8, { lid: [.3, .1], red: 0, pupil: .85 }); c.q.forEach((q, i) => { q.position.y = .2 - .29 * .27 + Math.max(0, Math.sin(t * 8 + i * 1.2)) * .045; q.rotation.z = (i ? -1 : 1) * Math.sin(t * 8 + i) * .2; }); };
 
 export const scenes = {
-  // 1. Your eyebrows jump off your face
-  jump() {
-    const w = bath(), { s, cam } = w, h = hero(s, 0, -.12, 0), bs = [0, 1].map(i => brow(i, .24)); bs.forEach(q => s.add(q));
-    return { scene: s, cam, draw(t, dur, line) { w.tick(t); const j = .1, u = clamp((t - j) / (dur * .72)), gone = seg(t, j, j + .3);
-      h.setPose({ ...pose.idle(t), lean: -.1 * gone, hx: -.08 + .14 * u, aL: gone * 1.0, aR: gone * 1.0, zL: .3 + gone * .5, zR: .3 + gone * .5, eL: 1.9 * gone, eR: 1.9 * gone });
-      h.stone(mixMood({ smile: .4, mouth: .1 }, { ...mood.shock, mouth: .9, lookY: -1 }, gone), t, { lid: lerp(.25, .02, gone), red: .12, pupil: lerp(1, .5, gone) });
-      bs.forEach((q, i) => { const sd = i ? 1 : -1, from = atSkull(h, [ON[i][0], ON[i][1], ON[i][2] + .02]), to = V(sd * .27, .92, .66), k = ease(u), p = from.clone().lerp(to, k); p.y += Math.sin(Math.PI * k) * .42; p.z += Math.sin(Math.PI * k) * .25; p.x += sd * Math.sin(Math.PI * k) * .12; const sz = lerp(.24, .34, seg(k, 0, .5));
-        q.bare(u < .12); q.scale.setScalar(sz); q.position.copy(p); q.position.y -= .29 * sz; q.rotation.set(0, sd * .36 * (1 - k), sd * Math.sin(Math.PI * k) * 1.3); q.arm(0, .3, 1.8).arm(1, .3, 1.8); talkBrow(q, t, .5 * Math.sin(Math.PI * k), { ph: i }); });
-      shot(cam, t, [V(.05, 1.62, 2.55), V(0, 1.43, 0)], [V(-.05, 1.6, 3.05), V(0, 1.33, .2)], t / dur, { hand: .025, roll: bang(t, j, 22) * .05 });
-      return { ...BATH, focus: cam.position.z - .3, blur: .12, capY: .69 }; } };
+  // 1. A grandpa is fishing off your nose
+  nose() {
+    const w = room(), { s, cam } = w, h = hero(s, 0, -.1, 0), g = grandpa(s), m = cup(s); m.position.set(.13, .9, .56);
+    return { scene: s, cam, draw(t, dur, line) { w.tick(t); const jerk = Math.max(0, bang(t, .55, 14));
+      h.setPose({ ...HOLD(t), hx: .03, hz: 0 }); m.position.y = .9 + jerk * .01;
+      h.stone({ smile: -.2, mouth: .25 + .2 * seg(t, .1, .4), brow: .7, open: 1.3, lookY: -1, lookX: 0 }, t + 1.3, { lid: .02, red: 0, pupil: .6 });
+      onNose(g, h); g.setPose({ ...SIT(t), aR: 1.25 + jerk * .9, lean: .12 - jerk * .3 }); g.setFace({ smile: .7, mouth: .05, squint: jerk > .1 ? 1 : 0, open: 1 }, t);
+      g.fish(V(.2, 1.36 + jerk * .14, .72), V(.17, .99, .57));
+      shot(cam, t, [V(.1, 1.39, 2.55), V(0, 1.35, .1)], [V(0, 1.37, 2.2), V(.01, 1.33, .15)], t / dur, { hand: .012, roll: bang(t, .55, 20) * .03 });
+      return { ...LOOK, focus: cam.position.z - .42, blur: .18, capY: .12 }; } };
   },
-  // 2. That is it, we quit
-  quit() {
-    const w = bath(), { s, cam } = w, h = hero(s, 0, -.3, 0), bs = [0, 1].map(i => { const q = brow(i, .36); q.position.set(i ? .2 : -.2, .9, .72); q.rotation.y = i ? -.2 : .2; s.add(q); return q; });
-    const bags = bs.map((q, i) => { const g = new THREE.Group(); E.box(.34, .24, .14, i ? '#38b8a0' : '#ffd23f', 0, -.1, 0, g); E.box(.14, .08, .04, '#5a3424', 0, .05, 0, g); g.position.set(i ? .06 : -.06, -.14, .04); q.arms[i].add(g); return g; }); void bags;
-    return { scene: s, cam, draw(t, dur, line) { w.tick(t + 3); const a = line.talk(t), sh = seg(t, 0, .25);
-      h.setPose({ ...pose.idle(t), lean: .22, hx: .15, aL: 1.0, aR: 1.0, eL: 1.8, eR: 1.8, zL: .25, zR: .25 }); h.stone({ ...mood.shock, mouth: .5, lookY: -1 }, t + 1, { lid: .05, red: .12, pupil: .55 });
-      bs.forEach((q, i) => { q.step(t + i * .3, a * .8, 13); q.arm(i, .15, .5).arm(1 - i, 1.4 + Math.sin(t * 14) * .5 * a, 1.4); talkBrow(q, t, a, { ph: i * 1.3, lid: i ? [.12, .2] : [.22, .1] }); });
-      shot(cam, t, [V(.12, 1.6, 3.35), V(0, 1.2, .5)], [V(-.04, 1.45, 2.8), V(0, 1.15, .65)], t / dur, { hand: .02, roll: sh * -.02 });
-      return { ...BATH, focus: cam.position.z - .75, blur: .3 }; } };
+  // 2. Stop yelling, I have a bite
+  quiet() {
+    const w = room(), { s, cam } = w, h = hero(s, 0, -.1, 0), g = grandpa(s), m = cup(s); m.position.set(.17, .9, .56);
+    return { scene: s, cam, draw(t, dur, line) { w.tick(t + 2); const a = line.talk(t);
+      h.setPose({ ...HOLD(t), hx: .03 }); h.stone({ smile: -.3, mouth: .06, brow: .8, open: 1.3, lookY: -1 }, t + 2.2, { lid: .03, red: 0, pupil: .55 });
+      onNose(g, h); g.setPose({ ...SIT(t), hy: Math.sin(t * 5) * .12, lean: .05, aL: 1.3 + Math.sin(t * 16) * .35 * a, eL: 1.3, zL: .35 }); talkG(g, t, a);
+      const tug = Math.abs(Math.sin(t * 13)) * seg(t, dur * .45, dur * .6); g.fish(V(.19, 1.34 - tug * .08, .74), V(.17, .99, .57));
+      shot(cam, t, [V(-.1, 1.38, 1.85), V(.02, 1.36, .3)], [V(.03, 1.36, 1.55), V(.02, 1.35, .3)], t / dur, { hand: .008, roll: a * .025 });
+      return { ...LOOK, focus: cam.position.z - .42, blur: .35, capY: .8 }; } };
   },
-  // 3. You have been frowning at us all year
-  year() {
-    const w = bath(), { s, cam } = w, q = brow(0, .52), q2 = brow(1, .3); q.position.set(-.06, .9, .76); q2.position.set(.42, .9, .5); q2.rotation.y = -.5; s.add(q, q2);
-    const h = hero(s, -.3, -.55, .2), y = E.sign('2026', { w: .52, h: .26, bg: '#fff6e0', ink: '#d8343f', size: .66 }); y.position.set(.22, 1.96, -1.0); s.add(y);
-    return { scene: s, cam, draw(t, dur, line) { w.tick(t + 6); const a = line.talk(t), pt = back(seg(t, 0, .3));
-      q.body.position.y = a * .05; q.body.rotation.z = Math.sin(t * 9) * .06 * a; q.arm(0, .2, .7).arm(1, 1.5 * pt + Math.sin(t * 12) * .25 * a, .5); talkBrow(q, t, a, { lid: [.25, .05], pupil: .7 });
-      q2.step(t, .25, 9); q2.arm(0, .2, .6).arm(1, .2, .6); q2.stone({ ...MAD, mouth: .08, lookX: -.8 }, t + 1.4, { lid: .35, red: 0, pupil: .8 });
-      h.setPose({ ...pose.idle(t), lean: .12, hx: .2, hz: .1 }); h.stone({ ...mood.sad, mouth: .1, lookY: -.8, lookX: .4 }, t + 2, { lid: .3, red: .12, pupil: .9 });
-      shot(cam, t, [V(.22, 1.55, 3.0), V(0, 1.27, .6)], [V(-.06, 1.38, 2.35), V(-.02, 1.18, .75)], t / dur, { hand: .03, roll: .04 - a * .03 });
-      return { ...BATH, focus: cam.position.z - .85, blur: .3 }; } };
+  // 3. A shark flies out of your coffee
+  shark() {
+    const w = room(), { s, cam } = w, h = hero(s, -.14, -.25, .15), g = grandpa(s), m = cup(s), sh = shark(s), sp = splash(s, 70); m.position.set(.08, .92, .42);
+    return { scene: s, cam, draw(t, dur, line) { w.tick(t + 4); const a = line.talk(t), out = .65, u = clamp((t - out) / .6), k = back(u), up = seg(t, out, out + .2);
+      sh.visible = t >= out; const sz = lerp(.12, 1.0, ease(u)); sh.scale.setScalar(sz); sh.position.set(lerp(.08, .26, ease(u)), lerp(.95, 2.12, k) + Math.sin(t * 7) * .025 * u, .45); sh.rotation.set(0, -.55, lerp(1.5, .5, ease(u)) + Math.sin(t * 9) * .08); sh.swim(t, 1, .8);
+      sp.at(V(.08, 1.0, .46), t - out, 1.1);
+      h.setPose({ ...HOLD(t), lean: lerp(.05, -.14, up), hx: -.22 * up, hy: .25 * up, aL: .72 + .5 * up, zL: .9 * up });
+      h.stone(mixMood({ smile: -.2, mouth: .1, lookY: -1 }, { ...mood.shock, mouth: .95, lookX: .9, lookY: .8 }, up), t + 1, { lid: .02, red: 0, pupil: lerp(.9, .45, up) });
+      onNose(g, h); g.setPose({ ...SIT(t), lean: lerp(.1, -.55, up), aR: 1.25 + .9 * up, aL: 1.6 * up }); g.setFace({ ...mood.shock, mouth: .2 + .8 * up }, t);
+      g.fish(V(.12, 1.44 + .2 * up, .66), sh.visible ? sh.nose() : V(.08, 1.0, .45));
+      shot(cam, t, [V(.1, 1.45, 3.6), V(.02, 1.3, .1)], [V(.04, 1.8, 4.8), V(.04, 1.68, 0)], seg(t, out - .2, out + .5), { hand: .02, roll: bang(t, out, 20) * .07 });
+      return { ...LOOK, focus: cam.position.z - .35, blur: .1, capY: .8 }; } };
   },
-  // 4. And you have a call at nine
-  nine() {
-    const w = bath(), { s, cam } = w, h = hero(s, -.12, -.15, 0), bs = [0, 1].map(i => { const q = brow(i, .27); q.rotation.y = 1.0; s.add(q); return q; });
-    const clock = new THREE.Group(); clock.position.set(.4, 2.22, -1.0); s.add(clock); E.cyl(.29, .29, .05, 24, '#ff6f6a', 0, 0, 0, clock).rotation.x = Math.PI / 2; E.cyl(.25, .25, .05, 24, '#fff8ea', 0, 0, .02, clock).rotation.x = Math.PI / 2; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; E.box(.018, .04, .01, '#2a1620', Math.sin(a) * .2, Math.cos(a) * .2, .05, clock).rotation.z = -a; }
-    E.box(.17, .035, .012, '#2a1620', -.075, 0, .06, clock); const mh = new THREE.Group(); mh.position.z = .07; clock.add(mh); E.box(.022, .2, .012, '#2a1620', 0, .09, 0, mh);
-    return { scene: s, cam, draw(t, dur, line) { w.tick(t + 9); const a = line.talk(t), nv = line.word('девять') || dur * .35, pan = seg(t, nv - .15, nv + .15), sh = Math.sin(t * 19);
-      clock.scale.setScalar(1 + .18 * pan + Math.abs(sh) * .06 * pan); clock.rotation.z = sh * .07 * pan; mh.rotation.z = lerp(.6, 0, seg(t, 0, nv));
-      h.setPose({ ...pose.idle(t), lean: lerp(0, -.06, pan), tilt: sh * .02 * pan, hz: sh * .04 * pan, aL: .9 * pan, aR: .9 * pan, zL: .3 + 1.1 * pan, zR: .3 + 1.1 * pan, eL: 2.2 * pan, eR: 2.2 * pan });
-      h.stone(mixMood({ smile: -.2, mouth: .05, lookX: .8, lookY: .7 }, { ...mood.scared, mouth: .75, lookX: 0 }, pan), t, { lid: lerp(.2, .03, pan), red: .2, pupil: lerp(.95, .5, pan) });
-      bs.forEach((q, i) => { const x = -.05 + i * .34 + t * .26; q.position.set(x, .9, .72 - i * .12); q.step(t + i * .25, 1, 12); q.arm(0, Math.sin(t * 12) * .6, .5).arm(1, -Math.sin(t * 12) * .6, .5); q.stone({ smile: -.3, mouth: .08, lookX: .9 }, t + i, { lid: .3, red: 0, pupil: .8 }); });
-      shot(cam, t, [V(.15, 1.75, 4.0), V(.04, 1.45, 0)], [V(-.02, 1.7, 3.55), V(0, 1.48, 0)], t / dur, { hand: .03 });
-      return { ...BATH, focus: cam.position.z - .2, blur: .14 }; } };
+  // 4. And your report is due
+  due() {
+    const w = room(), { s, cam } = w; desk(s); const h = hero(s, -.32, -.35, .25), g = grandpa(s), sh = shark(s), sc = screen(s, .42, 1.22, .28, -.35, .41), m = cup(s); m.position.set(-.34, .91, .66);
+    const clock = new THREE.Group(); clock.position.set(.45, 2.02, -1.0); s.add(clock); E.cyl(.25, .25, .05, 24, '#ff6f6a', 0, 0, 0, clock).rotation.x = Math.PI / 2; E.cyl(.21, .21, .05, 24, '#fff8ea', 0, 0, .02, clock).rotation.x = Math.PI / 2; const mh = new THREE.Group(); mh.position.z = .07; clock.add(mh); E.box(.022, .17, .012, '#2a1620', 0, .075, 0, mh); E.box(.13, .03, .012, '#2a1620', -.055, 0, 0, mh);
+    return { scene: s, cam, draw(t, dur, line) { w.tick(t + 7); const a = line.talk(t), pz = line.word('пизд') || dur * .65, pn = seg(t, pz - .1, pz + .1);
+      clock.scale.setScalar(1 + Math.abs(Math.sin(t * 17)) * .08); clock.rotation.z = Math.sin(t * 23) * .08; mh.rotation.z = -t * 2.5;
+      h.setPose({ ...pose.idle(t), lean: .08, hx: .04, hy: lerp(.35, -.05, pn), aL: 1.0, aR: 1.0, zL: .3 + 1.2 * pn, zR: .3 + 1.2 * pn, eL: 1.7 + .5 * pn, eR: 1.7 + .5 * pn, hz: Math.sin(t * 21) * .04 * pn });
+      h.position.y = .1; h.stone(mixMood({ smile: -.3, mouth: .1, lookX: .9 }, { ...mood.scared, mouth: .85 }, pn), t + 2, { lid: .03, red: 0, pupil: lerp(1, .5, pn) });
+      onNose(g, h); g.setPose({ ...SIT(t), lean: -.2 + Math.sin(t * 11) * .15, aR: 1.8 }); g.setFace({ ...mood.angry, mouth: .3 }, t + 1);
+      sh.scale.setScalar(.5); sh.position.set(.3 + Math.sin(t * 6) * .06, 2.02 + Math.abs(Math.sin(t * 8)) * .1, -.05); sh.rotation.set(0, -.5, .4 + Math.sin(t * 13) * .3); sh.swim(t, 1.2, .7); sh.visible = true; clock.position.x = -.5;
+      g.fish(V(.12, 1.72, .35), sh.nose()); sc.fill(0);
+      shot(cam, t, [V(.1, 1.7, 4.2), V(.02, 1.48, 0)], [V(-.05, 1.65, 3.8), V(0, 1.46, 0)], t / dur, { hand: .025 });
+      return { ...LOOK, focus: cam.position.z - .2, blur: .1 }; } };
   },
-  // 5. PearMind, what is on my screen?!
+  // 5. PearMind, do the report for me!
   call() {
-    const w = office(), { s, cam } = w, h = hero(s, .02, -.3, 0), lp = laptop(s, -.02, .48, 0); lp.scale.setScalar(1.1); const p = new Pear({ size: .4, eyes: 1.12 }); p.position.set(-.42, .8, .62); p.rotation.y = .35; s.add(p); h.position.y = -.04;
-    return { scene: s, cam, draw(t, dur, line) { w.tick(t); const a = line.talk(t);
-      h.setPose({ ...pose.idle(t), lean: .14, hx: -.14 - a * .1, hz: Math.sin(t * 9) * .05 * a, aL: 1.0 + Math.sin(t * 14) * .2, aR: 1.0 - Math.sin(t * 14) * .2, zL: 1.0, zR: 1.0, eL: 1.9, eR: 1.9 });
-      h.stone({ smile: -.5, mouth: mouth(a, .15), open: 1.3 }, t + 2, { lid: .03, red: .2, pupil: .55 });
-      p.stone({ smile: .3, mouth: .05, brow: .6, lookX: .9, lookY: .5 }, t + 1, { lid: .1, red: 0, pupil: 1 });
-      shot(cam, t, [V(.2, 1.85, 3.9), V(-.04, 1.2, 0)], [V(-.08, 1.72, 3.25), V(-.05, 1.23, 0)], t / dur, { hand: .045, roll: Math.sin(t * 11) * .016 * a });
-      return { ...OFF, focus: cam.position.z + .2, blur: .25 }; } };
+    const w = room(), { s, cam } = w; desk(s); const h = hero(s, -.28, -.3, .2), g = grandpa(s), sh = shark(s), sc = screen(s, .43, 1.21, .22, -.4, .4), p = new Pear({ size: .42, eyes: 1.12 }); p.position.set(-.3, .8, .74); p.rotation.y = .3; s.add(p); const sp = splash(s, 40, '#9fe0ff');
+    return { scene: s, cam, draw(t, dur, line) { w.tick(t + 9); const a = line.talk(t), pull = Math.sin(t * 11);
+      h.setPose({ ...pose.idle(t), lean: -.1 + pull * .07, hx: .12, hy: -.2, aL: 1.6 + pull * .2, aR: 1.5 + pull * .2, zL: .15, zR: .15, eL: .5, eR: .5 });
+      h.position.y = .1; h.stone({ smile: -.5, mouth: mouth(a, .12), open: 1.3, lookY: -.7, lookX: -.5 }, t + 1.5, { lid: .04, red: 0, pupil: .55 });
+      onNose(g, h); g.setPose({ ...SIT(t), lean: -.4 + pull * .2, aR: 2.0, aL: 1.7 }); g.setFace({ ...mood.angry, squint: 1, mouth: .4 }, t);
+      sh.scale.setScalar(.75); sh.position.set(.24 + pull * .08, 2.12 + Math.abs(Math.cos(t * 9)) * .1, -.1); sh.rotation.set(0, -.75, .25 + pull * .35); sh.swim(t, 1.3, .9);
+      g.fish(V(.1, 1.8, .3), sh.nose()); sp.at(V(.3, 1.7, 0), (t * 1.1) % .9, .7); sc.fill(0);
+      p.stone({ smile: .3, mouth: .05, brow: .6, lookX: .2, lookY: .8 }, t + 1, { lid: .06, red: 0, pupil: 1 }); p.hop(t, .12, 4);
+      shot(cam, t, [V(.12, 1.72, 4.45), V(0, 1.42, 0)], [V(-.08, 1.6, 3.85), V(-.03, 1.38, .1)], t / dur, { hand: .03, roll: pull * .012 });
+      return { ...LOOK, focus: cam.position.z - .4, blur: .15 }; } };
   },
-  // 6. Your boss. And he is already wearing your eyebrows
+  // 6. I will do it. You hold the shark
   promo() {
-    const w = office(), { s, cam } = w, c = call(s, .24, 1.62, -.25, 1.0, 1.15, .7), h = hero(s, -.48, -.45, .55), p = new Pear({ size: .5, eyes: 1.12 }); p.position.set(.06, .8, .78); s.add(p);
-    return { scene: s, cam, draw(t, dur, line) { w.tick(t + 3); const a = line.talk(t), br = line.word('уже') || dur * .5, zm = seg(t, br - .2, br + .2);
-      p.hop(t, .3 + .35 * a, 7.4); p.rotation.y = -.05 + Math.sin(t * 3.7) * .14; p.stone({ smile: .9, mouth: mouth(a), brow: .4, blush: .5 }, t + 1.2, { lid: [.02, .12], red: 0, pupil: [.85, .95] });
-      bossFace(c, t, .15 + .1 * Math.sin(t * 7), 1); c.g.scale.setScalar(1 + .05 * zm);
-      h.setPose({ ...pose.idle(t), lean: .06, hy: .2, aL: .5, aR: .5, eL: 1.6, eR: 1.6 }); h.stone({ ...mood.shock, mouth: .3 + .5 * zm, lookX: .9, lookY: .2 }, t + 2, { lid: .04, red: .15, pupil: .55 });
-      shot(cam, t, [V(-.05, 1.8, 5.0), V(-.05, 1.36, .1)], [V(.08, 1.74, 4.35), V(.0, 1.36, .1)], seg(t, br - .5, br + .4), { hand: .014 });
-      return { ...OFF, focus: cam.position.z - .3, blur: .1, ad: seg(t, .08, .4), capY: .8 }; } };
+    const w = room(), { s, cam } = w; desk(s); const h = hero(s, -.46, -.45, .5), g = grandpa(s), sh = shark(s), sc = screen(s, .42, 1.29, .25, -.3, .47), p = new Pear({ size: .46, eyes: 1.12 }); p.position.set(-.3, .8, .76); p.rotation.y = .3; s.add(p);
+    const kb = new THREE.Group(); kb.position.set(.14, .81, .7); s.add(kb); E.box(.46, .035, .17, '#2c2f45', 0, 0, 0, kb); const keys = [...Array(18)].map((_, i) => E.box(.052, .022, .036, '#e4ebf2', -.185 + (i % 6) * .073, .03, -.048 + Math.floor(i / 6) * .048, kb));
+    const mouse = E.ico(.055, 1, '#fff1dc', .5, .83, .7, s); mouse.scale.set(.75, .45, 1.1);
+    return { scene: s, cam, draw(t, dur, line) { w.tick(t + 11); const a = line.talk(t), hold = line.word('а') || dur * .42, hd = seg(t, hold - .1, hold + .15), pull = Math.sin(t * 10);
+      sc.fill(seg(t, .25, dur - .2)); keys.forEach((k, i) => { k.position.y = .03 - (Math.sin(t * 31 + i * 7) > .8 ? .014 : 0); });
+      mouse.position.set(.47 + Math.sin(t * 7) * .06, .83, .7 + Math.cos(t * 9) * .04);
+      p.hop(t, .3 + .3 * a, 7.4); p.rotation.y = lerp(.55, .05, seg(t, hold - .2, hold + .1)); p.stone({ smile: .95, mouth: mouth(a), brow: .4, blush: .5 }, t + 1.2, { lid: [.02, .14], red: 0, pupil: [.85, .95] });
+      h.setPose({ ...pose.idle(t), lean: -.08 + pull * .06, aL: 1.7 + pull * .2, aR: 1.6 + pull * .2, eL: .5, eR: .5, zL: .25, zR: .25 }); h.position.y = .14; h.stone({ ...mood.shock, mouth: .25 + .3 * hd, lookX: hd ? 0 : .7, lookY: -.3 }, t + 2, { lid: .05, red: 0, pupil: .55 });
+      onNose(g, h); g.setPose({ ...SIT(t), lean: -.3 + pull * .2, aR: 2.0 }); g.setFace({ ...mood.angry, mouth: .2 }, t);
+      sh.scale.setScalar(.7); sh.position.set(.2 + pull * .07, 2.2 + Math.abs(pull) * .06, -.45); sh.rotation.set(0, -.6, .3 + pull * .3); sh.swim(t, 1.2, .7); g.fish(V(-.15, 1.85, 0), sh.nose());
+      shot(cam, t, [V(-.05, 1.72, 4.9), V(0, 1.44, 0)], [V(.08, 1.68, 4.4), V(.02, 1.42, .1)], t / dur, { hand: .012 });
+      return { ...LOOK, focus: cam.position.z - .45, blur: .1, ad: seg(t, .08, .4), capY: .775 }; } };
   },
-  // 7. They suit me! I am keeping them
-  boss() {
-    const s = new THREE.Scene(), cam = E.camera(37); s.background = C('#141026'); const c = call(s, 0, 1.45, 0, 1.3, 2.1, 1.0); 
-    const mo = E.motes(40, [1.3, 2, .3], { col: '#ffe9a0', k: 2.4, size: .016, rise: .2 }); mo.position.set(0, .6, -.08); s.add(mo);
-    E.sunLight(s, V(-.4, .6, .8), '#fff0d8', 1.5, { target: V(0, 1.4, 0), area: 2.5 }); E.ambient(s, '#e8ecff', '#5a4a8a', 1.2); E.rimLight(s, V(.6, .3, 3), '#ffe6dc', 1.0); E.rimLight(s, V(2, 1, -.3), '#7ab8ff', 1.4);
-    return { scene: s, cam, draw(t, dur, line) { mo.tick(t); const a = line.talk(t), k2 = line.word('оставляю') || dur * .5, nod = bang(t, k2, 14);
-      bossFace(c, t, a); c.b.head.rotation.set(-.08 + nod * .25, Math.sin(t * 2.6) * .2, Math.sin(t * 3.3) * .1); c.b.tor.rotation.z = Math.sin(t * 3.3) * .05;
-      shot(cam, t, [V(.08, 1.66, 3.5), V(0, 1.45, 0)], [V(-.05, 1.72, 2.75), V(0, 1.56, 0)], t / dur, { hand: .012, roll: nod * .03 });
-      return { fog: '#1a1430', fogD: .002, fogH: 0, sun: V(-.4, .6, .8), bloom: .22, bloomTh: 1.1, ex: 1.05, sat: 1.15, vig: .36, lift: '#0a0820', capY: .8, focus: cam.position.z - .3, blur: .08 }; } };
+  // 7. You and grandpa pull it by the tail
+  tail() {
+    const w = room(), { s, cam } = w, h = hero(s, -.4, -.2, 1.0), g = grandpa(s), sh = shark(s), sp = splash(s, 60, '#9fe0ff');
+    return { scene: s, cam, draw(t, dur, line) { w.tick(t + 13); const pull = Math.sin(t * 9), yank = bang(t, 1.0, 12);
+      h.setPose({ ...pose.idle(t), lean: -.22 + pull * .09 - yank * .2, hx: -.05, hy: -.75, aL: 1.45, aR: 1.3, zL: -.05, zR: .05, eL: .3, eR: .35, lL: .45, kL: .35, lR: -.35 });
+      h.stone({ smile: -.2, mouth: .45 + .25 * Math.abs(pull), open: .9, brow: .2, tilt: -.5 }, t + 1, { lid: .28, red: 0, pupil: .8 });
+      onNose(g, h); g.rotation.y = .55; g.setPose({ ...SIT(t), lean: -.45 - pull * .15, aR: 2.1, aL: 1.9 }); g.setFace({ ...mood.angry, squint: 1, mouth: .55 }, t);
+      sh.scale.setScalar(.82); sh.rotation.set(Math.sin(t * 15) * .12, -.35, -.12 + pull * .14); sh.position.set(.24 + pull * .06 - yank * .1, 1.2 + Math.abs(pull) * .05, .2);
+      // hands on the tail
+      const tl = world(sh, -.62, 0, 0), hand = world(h.fR, 0, -h.fR.userData.L - .045, 0); sh.position.add(hand.sub(tl).multiplyScalar(.75)); sh.swim(t, .7, 1);
+      g.fish(V(.3, 1.85, .4), sh.nose()); sp.at(V(.3, 1.1, .3), (t + .4) % .9, .9);
+      shot(cam, t, [V(.15, 1.55, 4.7), V(.05, 1.27, 0)], [V(-.08, 1.5, 4.1), V(.03, 1.27, 0)], t / dur, { hand: .03, roll: yank * .05 });
+      return { ...LOOK, focus: cam.position.z - .2, blur: .1, capY: .775 }; } };
   },
-  // 8. Come back. I will not do it again
-  sorry() {
-    const w = office(), { s, cam } = w, h = hero(s, 0, -.1, 0);
-    return { scene: s, cam, draw(t, dur, line) { w.tick(t + 6); const a = line.talk(t);
-      h.setPose({ ...pose.idle(t), lean: .12, hx: .08, hz: .14 + Math.sin(t * 2) * .03, aL: .95, aR: .95, zL: -.14, zR: -.14, eL: 1.9, eR: 1.9, wL: -.35, wR: -.35 });
-      h.stone({ smile: -.55, mouth: a * .55, brow: .5, tilt: .7, open: 1.3, lookY: .25 }, t, { lid: .12, red: .25, pupil: 1.1 });
-      shot(cam, t, [V(.2, 1.68, 2.9), V(0, 1.42, 0)], [V(-.03, 1.6, 2.35), V(0, 1.42, 0)], t / dur, { hand: .01 });
-      return { ...OFF, focus: cam.position.z - .1, blur: .35, ex: 1.0, tint: '#e8e8ff' }; } };
+  // 8. Not washed since summer? There you go, it grew
+  why() {
+    const w = room(), { s, cam } = w, h = hero(s, -.02, -.1, 0), g = grandpa(s), m = cup(s, '#f4f0e6', true), sh = shark(s);
+    return { scene: s, cam, draw(t, dur, line) { w.tick(t + 15); const a = line.talk(t), gr = line.word('вот') || dur * .6, u = back(seg(t, gr, gr + .3));
+      m.scale.setScalar(1.45); m.position.set(.2, .95, .56);
+      h.setPose({ ...HOLD(t), hx: .05, hz: Math.sin(t * 2) * .03 }); h.stone({ smile: -.6, mouth: .08, brow: .4, tilt: .7, lookY: -.6, lookX: .5 }, t + 2, { lid: .3, red: 0, pupil: 1 });
+      onNose(g, h); g.setPose({ ...SIT(t), lean: .1, hy: .1, aL: 1.0 + .5 * a + Math.sin(t * 8) * .15, zL: -.45, eL: .4, aR: .6 }); talkG(g, t, a); g.line.visible = false;
+      g.fish(V(-.2, 1.45, .6), V(-.2, 1.45, .6));
+      sh.visible = t > gr; sh.scale.setScalar(Math.max(.01, .34 * u)); sh.position.set(.21, 1.09 + .07 * u + Math.sin(t * 9) * .012, .6); sh.rotation.set(0, -1.05, 1.0); sh.swim(t, 1, .6);
+      shot(cam, t, [V(.14, 1.4, 2.75), V(.02, 1.28, .2)], [V(0, 1.38, 2.3), V(.02, 1.26, .25)], t / dur, { hand: .012 });
+      return { ...LOOK, focus: cam.position.z - .42, blur: .2, capY: .16 }; } };
   },
-  // 9. And you smile, for the first time since March
-  smile() {
-    const w = office({ gold: true }), { s, cam } = w, h = hero(s, 0, -.1, 0), spark = E.motes(80, [1.8, 2.2, .9], { col: '#fff0a0', k: 3, size: .022, rise: .4, sway: .25 }); spark.position.set(0, .6, .1); s.add(spark);
-    const sun = new THREE.PointLight('#ffd060', 0, 5, 1.4); sun.position.set(.6, 2.1, 1.0); s.add(sun);
-    return { scene: s, cam, draw(t, dur, line) { w.tick(t + 8); spark.tick(t); const g = back(seg(t, .15, .75)), mar = line.word('впервые') || dur * .5, ck = seg(t, mar - .1, mar + .15);
-      sun.intensity = 4 * seg(t, .1, .8);
-      h.setPose({ ...pose.idle(t), lean: .02, hx: -.06, hz: Math.sin(t * 3) * .08 * g, aL: .4, aR: .4, zL: .5 + 1.0 * ck, zR: .5 + 1.0 * ck, eL: 1.6, eR: 1.6, y: Math.abs(Math.sin(t * 6)) * .03 * ck });
-      h.stone(mixMood({ smile: -.5, mouth: .05, open: 1 }, { smile: 1, mouth: .55, blush: 1, open: 1.1 }, g), t + 1, { lid: lerp(.2, .1, g), red: .05, pupil: 1.1 });
-      shot(cam, t, [V(-.18, 1.65, 3.2), V(0, 1.42, 0)], [V(.1, 1.6, 2.6), V(0, 1.45, 0)], t / dur, { hand: .012 });
-      return { ...OFF, rays: .16, rayPos: V(-6, 7, -20), rayCol: '#ffe0a0', focus: cam.position.z - .1, blur: .3, ex: 1.1 }; } };
+  // 9. You wash it. Grandpa howls
+  wash() {
+    const w = room(), { s, cam } = w, h = hero(s, -.02, -.2, 0), g = grandpa(s), m = cup(s), sp = splash(s, 60, '#c8f0ff'); m.children[1].visible = false;
+    const sink = new THREE.Group(); E.box(1.8, .12, .66, '#ffd9b8', 0, .72, .55, sink); E.box(1.7, .62, .55, '#e8806a', 0, .36, .52, sink); E.cyl(.03, .035, .3, 8, '#e4ebf2', .36, .94, .42, sink); E.box(.3, .045, .05, '#e4ebf2', .23, 1.09, .48, sink); s.add(E.bake(sink, .04));
+    const water = stick(s, .016, E.glow('#8fdcff', 1.1)), foam = [...Array(22)].map((_, i) => E.ico(.028 + (i % 3) * .012, 1, E.glow('#f4fbff', .95), 0, 0, 0, s));
+    return { scene: s, cam, draw(t, dur, line) { w.tick(t + 17); const a = line.talk(t), cut = line.word('всю') || dur * .57, second = t >= cut - .1, sc = Math.sin(t * 15);
+      m.position.set(.08 + sc * .025, .98, .58); m.rotation.z = sc * .25; water.span(V(.09, 1.07, .49), V(.09, 1.02, .55));
+      foam.forEach((f, i) => { const an = i * 2.4 + t * 3, rr = .08 + (i % 4) * .018; f.position.set(m.position.x + Math.cos(an) * rr, m.position.y + Math.sin(an * 1.3) * .06 + .02, m.position.z + Math.sin(an) * rr * .6 + .05); f.scale.setScalar(second ? .7 : 1); });
+      sp.at(V(.08, 1.03, .62), (t * 1.2) % .9, .45);
+      h.setPose({ ...HOLD(t), aL: .72 + sc * .08, aR: .72 - sc * .08, hx: .12 });
+      h.stone(second ? { ...mood.shock, mouth: .2, lookY: -1 } : { smile: .7, mouth: .2, blush: .6, lookY: -.8, lookX: .2 }, t + 2.4, { lid: second ? .04 : .22, red: 0, pupil: second ? .6 : 1 });
+      onNose(g, h); const howl = seg(t, line.word('дед') || .9, (line.word('дед') || .9) + .4); g.line.visible = false;
+      g.setPose(second ? { ...SIT(t), hx: -.25, aL: 2.4 + Math.sin(t * 18) * .3, aR: 2.4 - Math.sin(t * 18) * .3, zL: .5, zR: .5, eL: .4, eR: .4 } : { ...SIT(t), lean: .1 + .15 * howl, hx: .2 * howl, aL: 1.9 * howl, eL: 2.2 * howl });
+      g.setFace(second ? { ...mood.cry, mouth: mouth(a, .5), tilt: .9, tear: 1 } : { ...mood.sad, mouth: .1 + .6 * howl * Math.abs(Math.sin(t * 9)), tear: howl }, t);
+      g.fish(V(second ? -.3 : .2, 1.55, .5), V(second ? -.3 : .2, 1.55, .5)); g.rod.visible = !second;
+      if (second) shot(cam, t, [V(-.08, 1.42, 1.75), V(0, 1.38, .25)], [V(.04, 1.4, 1.45), V(0, 1.37, .25)], (t - cut) / (dur - cut), { hand: .02, roll: a * .05 });
+      else shot(cam, t, [V(.16, 1.45, 3.2), V(.02, 1.24, .2)], [V(0, 1.4, 2.75), V(.02, 1.2, .25)], t / cut, { hand: .012 });
+      return { ...LOOK, focus: cam.position.z - .42, blur: .22, capY: second ? .8 : .16 }; } };
   },
-  // 10. The eyebrows jump back... under your nose
-  back() {
-    const w = office({ gold: true }), { s, cam } = w, h = hero(s, 0, -.1, 0), bs = [0, 1].map(i => brow(i, .3)); bs.forEach(q => s.add(q)); const st = [0, 1].map(i => { const q = wear(brow(i, 1), h, STACHE, i, .24, (i ? -1 : 1) * .2); q.visible = false; return q; });
-    return { scene: s, cam, draw(t, dur, line) { w.tick(t + 10); const nose = line.word('под') || dur * .6, hit = nose, got = t >= hit, j = back(seg(t, hit, hit + .2));
-      h.setPose({ ...pose.idle(t), lean: got ? -.06 : .02, hx: got ? .06 - .1 * j : -.04, hz: bang(t, hit, 20) * .15, aL: .9 * j, aR: .9 * j, zL: .4 + .3 * j, zR: .4 + .3 * j, eL: 2.0 * j, eR: 2.0 * j });
-      h.stone(mixMood({ smile: 1, mouth: .4, blush: 1, lookY: .5 }, { smile: -.2, mouth: .4, open: 1.3, lookY: -1 }, seg(t, hit - .05, hit + .1)), t + 2, { lid: got ? .02 : .12, red: .1, pupil: got ? .55 : 1 });
-      bs.forEach((q, i) => { const sd = i ? 1 : -1, u = clamp(t / hit), to = atSkull(h, [STACHE[i][0], STACHE[i][1], STACHE[i][2] + .03]), from = V(sd * .75, .9, .9), k = ease(u), p = from.clone().lerp(to, k); p.y += Math.sin(Math.PI * k) * .75; q.visible = !got; q.bare(u > .9); const sz = lerp(.34, .24, seg(k, .5, 1)); q.scale.setScalar(sz); q.position.copy(p); q.position.y -= .29 * sz; q.rotation.set(0, 0, sd * Math.sin(Math.PI * k) * 2.2); q.arm(0, .2, 1.9).arm(1, .2, 1.9); q.stone({ smile: 1, mouth: .4 }, t + i, { lid: .1, red: 0, pupil: .9 }); });
-      st.forEach((q, i) => { q.visible = got; q.scale.setScalar(.24 * (1 + .5 * Math.max(0, bang(t, hit, 16)))); q.rotation.z = (i ? -1 : 1) * (.2 + Math.sin(t * 11) * .14 * (got ? 1 : 0)); });
-      shot(cam, t, [V(.08, 1.66, 3.1), V(0, 1.45, 0)], [V(-.03, 1.5, 2.2), V(0, 1.4, 0)], seg(t, hit - .5, hit + .5), { hand: .016, roll: bang(t, hit, 24) * .05 });
-      return { ...OFF, focus: cam.position.z - .15, blur: .3 }; } };
+  // 10. A fresh cup, and now you both have a bite
+  again() {
+    const w = room(), { s, cam } = w, h = hero(s, -.02, -.15, 0), g = grandpa(s), m = cup(s, '#ffd23f'), fish = shark(s), sp = splash(s, 40);
+    const rod = stick(s, .012, '#8a5530'), ln = stick(s, .004, E.glow('#ffffff', 1.1));
+    const steam = E.motes(24, [.16, .42, .1], { col: '#fff4e0', k: 1.4, size: .016, rise: .4, sway: .06 }); steam.position.set(.1, 1.02, .56); s.add(steam);
+    const hearts = [0, 1, 2].map(i => { const q = E.heart('#ff5f8a', .8); s.add(q); return q; });
+    return { scene: s, cam, draw(t, dur, line) { w.tick(t + 19); steam.tick(t); const a = line.talk(t), bite = line.word('клю') || dur * .5, j = seg(t, bite, bite + .7), hop = Math.sin(Math.PI * j);
+      m.position.set(.1, .92, .56);
+      h.setPose({ ...HOLD(t), aL: .72, zL: .02, aR: 1.15, eR: 1.3, zR: .15, hz: Math.sin(t * 3) * .06 });
+      h.stone({ smile: 1, mouth: .12 + .4 * hop, blush: 1, open: 1.05, lookY: -.3 }, t + 1, { lid: .14, red: 0, pupil: 1.1 });
+      onNose(g, h); g.setPose({ ...SIT(t), aR: 1.25 + hop * .8, lean: .1 - hop * .25 }); g.setFace({ smile: 1, mouth: .15 + .6 * hop, squint: 1, blush: 1 }, t);
+      g.fish(V(.16, 1.38 + hop * .12, .74), V(.11, 1.0, .58));
+      const hand = world(h.fR, 0, -h.fR.userData.L - .045, 0), tip = V(-.14, 1.3 + hop * .14, .8); rod.span(hand, tip); ln.span(tip, V(.07, 1.0, .58));
+      fish.visible = t > bite; fish.scale.setScalar(.24); fish.position.set(.1 + (j - .5) * .42, 1.02 + hop * .24, .72); fish.rotation.set(0, -.3, lerp(1.1, -1.1, j)); fish.swim(t, 1, .4); if (j >= 1) fish.visible = false;
+      sp.at(V(.1, 1.02, .6), t - bite, .7);
+      hearts.forEach((q, i) => { const u = clamp((t - bite - .25 - i * .2) / 1.2); q.visible = u > 0 && u < 1; q.position.set((i - 1) * .25, 1.72 + u * .3, .3); q.scale.setScalar(.7 * Math.sin(Math.PI * u)); });
+      shot(cam, t, [V(.14, 1.45, 3.35), V(0, 1.31, .15)], [V(-.04, 1.42, 2.85), V(0, 1.29, .2)], t / dur, { hand: .012 });
+      return { ...LOOK, focus: cam.position.z - .45, blur: .2, capY: .16, ex: 1.1, rays: .1, rayPos: V(-6, 8, -20), rayCol: '#ffd9a0' }; } };
   },
-  // 11. Have you smiled even once today?
+  // 11. And when did you last wash your mug?
   ask() {
-    const w = office({ gold: true }), { s, cam } = w, h = hero(s, .1, -.25, 0), st = [0, 1].map(i => wear(brow(i, 1), h, STACHE, i, .24, (i ? -1 : 1) * .2)), p = new Pear({ size: .46, eyes: 1.12 }); p.position.set(-.45, .8, .6); p.rotation.y = .2; s.add(p);
-    const bald = [0, 1].map(i => { const q = brow(i, .2); q.position.set(.42 + i * .26, .8, .66); q.rotation.y = -.3; s.add(q); return q; }); bald.forEach(q => { q.visible = false; });
-    return { scene: s, cam, draw(t, dur, line) { w.tick(t + 12); const a = line.talk(t), sw = Math.sin(t * 3);
-      h.setPose({ ...pose.idle(t), hx: -.03, hz: sw * .08, aL: .5, aR: 2.2, zL: .3, zR: .6, eL: 1.2, eR: .7, wR: Math.sin(t * 9) * .3 });
-      h.stone({ smile: 1, mouth: .2 + a * .7, blush: 1 }, t + 2, { lid: [.1, t > dur - .9 && t < dur - .4 ? .97 : .1], red: .05, pupil: 1.05 });
-      st.forEach((q, i) => { q.rotation.z = (i ? -1 : 1) * (.2 + Math.max(0, Math.sin(t * 7)) * .22); });
-      p.hop(t, .45 * seg(t, dur * .45, dur * .55), 5); p.stone({ smile: .95, mouth: .4, brow: .3, blush: .5 }, t + 1.7, { lid: [.04, .12], red: 0, pupil: [.85, .95] });
-      shot(cam, t, [V(.12, 2.05, 4.3), V(0, 1.68, 0)], [V(-.05, 1.98, 3.85), V(0, 1.66, 0)], t / dur, { hand: .012 });
-      return { ...OFF, focus: cam.position.z - .2, blur: .12, capY: .3, ad: seg(t, dur * .42, dur * .42 + .35), adText: { y: .135 } }; } };
+    const w = room(), { s, cam } = w; desk(s); const h = hero(s, .08, -.2, 0), g = grandpa(s), m = cup(s, '#ffd23f'), p = new Pear({ size: .46, eyes: 1.12 }); p.position.set(-.42, .8, .62); p.rotation.y = .25; s.add(p);
+    const fin = E.mesh(new THREE.ConeGeometry(.045, .12, 4), '#46668f', 0, 0, 0, s); fin.scale.z = .3; fin.castShadow = false;
+    return { scene: s, cam, draw(t, dur, line) { w.tick(t + 22); const a = line.talk(t), sh = seg(t, dur * .45, dur * .55);
+      m.position.set(.2, .93, .58);
+      h.setPose({ ...HOLD(t), aR: .72, aL: .55 + 1.6 * sh, zL: .4 * sh, eL: .9 - .2 * sh, wL: Math.sin(t * 9) * .3 * sh, hz: Math.sin(t * 3) * .07 });
+      h.stone({ smile: 1, mouth: .15 + a * .7, blush: 1, open: 1.05 }, t + 2, { lid: [.1, t > dur - .9 && t < dur - .45 ? .97 : .1], red: 0, pupil: 1.05 });
+      onNose(g, h); g.setPose({ ...SIT(t), aL: 2.3 * sh, zL: .5 * sh, wL: Math.sin(t * 10) * .4 }); g.setFace({ smile: 1, mouth: .3, blush: .8 }, t + 1);
+      g.fish(V(.25, 1.36, .75), V(.22, 1.02, .6));
+      const an = t * 3.2; fin.position.set(.2 + Math.cos(an) * .055, 1.075, .58 + Math.sin(an) * .055); fin.rotation.y = -an + Math.PI / 2;
+      p.hop(t, .45 * sh, 5); p.stone({ smile: .95, mouth: .4, brow: .3, blush: .5 }, t + 1.7, { lid: [.04, .12], red: 0, pupil: [.85, .95] });
+      shot(cam, t, [V(.12, 2.02, 4.4), V(0, 1.64, 0)], [V(-.04, 1.95, 3.95), V(0, 1.62, 0)], t / dur, { hand: .012 });
+      return { ...LOOK, focus: cam.position.z - .3, blur: .12, capY: .3, ad: seg(t, dur * .42, dur * .42 + .35), adText: { y: .135 } }; } };
   },
 };

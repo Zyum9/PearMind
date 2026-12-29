@@ -1,0 +1,17 @@
+{
+  "number": 34,
+  "title": "Дед на носу",
+  "scenes": [
+    {"id": "nose", "music": "groove", "lines": ["У тебя на *носу* рыбачит *дед*!"], "tail": 0.15, "lead": 0.05, "sfx": [[0, "boing"]]},
+    {"id": "quiet", "music": "groove", "lines": ["[gramps] Да не *ори*, *блядь*! У меня *клюёт*!"], "tail": 0.15, "sfx": [[0, "squeak"]]},
+    {"id": "shark", "music": "chase", "lines": ["[yell] Из твоего кофе вылетает *акула*?!"], "tail": 0.2, "sfx": [[0.65, "splash"], [1.5, "hit"]]},
+    {"id": "due", "music": "chase", "lines": ["А тебе *отчёт* сдавать, *пиздец*!"], "tail": 0.15, "sfx": [[0, "whoosh"]]},
+    {"id": "call", "music": "chase", "lines": ["[yell] *PearMind*, сделай отчёт *за меня*!"], "tail": 0.15, "sfx": [[0, "splash"]]},
+    {"id": "promo", "music": "bright", "lines": ["[pear] Сделаю *сам*! А ты *акулу* держи!"], "tail": 0.3, "sfx": [[0, "logo"]]},
+    {"id": "tail", "music": "chase", "lines": ["И вы с дедом тянете эту *суку* за хвост."], "tail": 0.2, "sfx": [[0, "splash"], [1.0, "boing"]]},
+    {"id": "why", "music": "groove", "lines": ["[gramps] Кружку с *лета* не мыл? Вот и *выросла*!"], "tail": 0.2, "sfx": [[0, "hit"]]},
+    {"id": "wash", "music": "wonder", "lines": ["Ты *моешь* кружку?! А дед как *заревёт*:", "[gramps] Всю рыбалку *смыл*, *охуел*?!"], "tail": 0.2, "sfx": [[0, "splash"]]},
+    {"id": "again", "music": "warm", "lines": ["Завариваешь *новый*. И клюёт уже у *обоих*!"], "tail": 0.35, "sfx": [[0, "chime"], [1.5, "splash"]]},
+    {"id": "ask", "music": "bright", "lines": ["А ты свою кружку когда *мыл*?"], "tail": 1.1, "sfx": [[0.3, "boing"], [1.1, "logo"]]}
+  ]
+}
