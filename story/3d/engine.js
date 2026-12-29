@@ -489,3 +489,23 @@ export class Shuba extends THREE.Group { // herring under a fur coat: a wide bee
 Salad.prototype.setFace = Shuba.prototype.setFace = Person.prototype.setFace;
 export function heart(col = '#ff4f7a', s = 1) { const g = new THREE.Group(), m = glow(col, 1.5); for (const k of [-1, 1]) ico(.075, 2, m, k * .052, .035, 0, g); const c = mesh(new THREE.ConeGeometry(.118, .15, 12), m, 0, -.055, 0, g); c.rotation.x = Math.PI; g.scale.setScalar(s); g.traverse(o => { o.castShadow = false; }); return g; }
 export function note(col = '#7dffea') { const g = new THREE.Group(), m = glow(col, 1.6); ico(.07, 1, m, 0, 0, 0, g).scale.set(1.25, .85, .6); box(.022, .26, .02, m, .07, .13, 0, g); const f = box(.12, .035, .02, m, .12, .24, 0, g); f.rotation.z = -.5; g.traverse(o => { o.castShadow = false; }); return g; }
+
+// ---------- episode 33: eyebrows that quit. A fuzzy arc with a face, stubby legs and arms; about 1 wide at size 1, feet y=0 ----------
+export class Brow extends THREE.Group {
+  constructor({ col = '#a2552c', seed = 71, size = 1, side = 1 } = {}) {
+    super(); this.o = { seed, skin: col }; this.scale.setScalar(size); const r = rng(seed), b = this.body = new THREE.Group(); this.add(b);
+    const m = mat(col, { roughness: .9, emissive: col, emissiveIntensity: .12 }), d = mat(C(col).multiplyScalar(.6));
+    const fur = this.fur = new THREE.Group(); b.add(fur);
+    for (let i = 0; i < 11; i++) { const u = i / 10 * 2 - 1, x = u * .42, y = .24 + .13 * (1 - u * u) - .04 * u * side, q = .17 - .09 * Math.abs(u) ** 2; mesh(jitter(new THREE.IcosahedronGeometry(q, 1), .045, seed + i), m, x, y, 0, fur);
+      for (let k = 0; k < 2; k++) { const h = mesh(new THREE.ConeGeometry(.03, .14, 4), k ? d : m, x + (r() - .5) * .08, y + q * .85, (r() - .5) * .12, fur); h.rotation.z = -u * .9 - side * .25 + (r() - .5) * .4; } }
+    const hd = this.head = new THREE.Group(); hd.position.set(0, .34, -.01); hd.scale.set(.95, .95, .75); b.add(hd); faceOn(this, hd, col, '#3a1a10'); this.face.brows.forEach(q => { q.m.visible = false; }); this.face.cheeks.forEach(c => { c.visible = false; });
+    this.face.mo.position.z = this.face.to.position.z = .03;
+    this.legs = [-1, 1].map(s => { const g = new THREE.Group(); g.position.set(s * .17, .2, 0); this.add(g); cyl(.028, .028, .17, 5, d, 0, -.07, 0, g); ico(.065, 1, '#2a1620', 0, -.16, .03, g).scale.set(1, .6, 1.4); return g; });
+    this.arms = [-1, 1].map(s => { const g = new THREE.Group(); g.position.set(s * .36, .28, .06); b.add(g); cyl(.024, .024, .22, 5, d, 0, -.1, 0, g); ico(.05, 1, '#fff1dc', 0, -.22, 0, g); return g; });
+    this.traverse(o => { o.castShadow = false; });
+  }
+  arm(i, fwd = 0, out = .5) { this.arms[i].rotation.set(-fwd, 0, (i ? 1 : -1) * out); return this; }
+  step(t, k = 1, f = 10) { this.body.position.y = Math.abs(Math.sin(t * f)) * .09 * k; this.body.rotation.z = Math.sin(t * f) * .1 * k; this.legs.forEach((g, i) => { g.rotation.x = Math.sin(t * f + i * Math.PI) * .8 * k; }); return this; }
+  bare(on = true) { this.head.visible = !on; this.legs.forEach(g => { g.visible = !on; }); this.arms.forEach(g => { g.visible = !on; }); return this; } // a plain eyebrow sitting on someone's face
+}
+Brow.prototype.setFace = Person.prototype.setFace;

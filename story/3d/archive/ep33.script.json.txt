@@ -1,0 +1,17 @@
+{
+  "number": 33,
+  "title": "Брови уволились",
+  "scenes": [
+    {"id": "jump", "music": "chase", "lines": ["*Эй*! Твои *брови* сбежали с *лица*?!"], "tail": 0.15, "sfx": [[0, "whoosh"], [0.2, "boing"]]},
+    {"id": "quit", "music": "chase", "lines": ["[high] Всё, мы *увольняемся*!"], "tail": 0.15, "sfx": [[0, "squeak"]]},
+    {"id": "year", "music": "groove", "lines": ["[high] Ты *хмурил* нас целый *год*!"], "tail": 0.2, "sfx": [[0, "hit"]]},
+    {"id": "nine", "music": "chase", "lines": ["А у тебя в девять *созвон*, *блядь*!"], "tail": 0.2, "sfx": [[0, "steps"]]},
+    {"id": "call", "music": "chase", "lines": ["[yell] *PearMind*, что у меня на *экране*?!"], "tail": 0.15, "sfx": [[0, "squeak"]]},
+    {"id": "promo", "music": "bright", "lines": ["[pear] *Начальник*! И уже в *твоих* бровях!"], "tail": 0.35, "sfx": [[0, "logo"]]},
+    {"id": "boss", "music": "groove", "lines": ["[low] Мне *идёт*! Оставляю *себе*."], "tail": 0.2, "sfx": [[0, "hit"]]},
+    {"id": "sorry", "music": "wonder", "lines": ["[whisper] *Вернитесь*. Я больше не *буду*."], "tail": 0.2, "sfx": [[0, "whoosh"]]},
+    {"id": "smile", "music": "warm", "lines": ["И ты *улыбаешься*. Впервые с *марта*!"], "tail": 0.2, "sfx": [[0, "chime"]]},
+    {"id": "back", "music": "groove", "lines": ["Брови прыгают *назад*... под *нос*, *сука*!"], "tail": 0.45, "sfx": [[0, "whoosh"], [1.23, "boing"]]},
+    {"id": "ask", "music": "bright", "lines": ["А ты сегодня хоть раз *улыбнулся*?"], "tail": 1.1, "sfx": [[0.45, "boing"], [1.25, "logo"]]}
+  ]
+}
