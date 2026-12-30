@@ -530,3 +530,31 @@ export class Pelmen extends THREE.Group {
   hop(t, k = 1, f = 8) { const s = Math.abs(Math.sin(t * f)); this.body.position.y = s * .16 * k; this.body.scale.set(1 + (.5 - s) * .12 * k, 1 - (.5 - s) * .14 * k, 1); this.body.rotation.z = Math.sin(t * f * .5) * .1 * k; return this; }
 }
 Pelmen.prototype.setFace = Person.prototype.setFace;
+
+// ---------- episode 36: the last sheet of a tear-off calendar. About .86 wide, 1.2 high at size 1, origin at the bottom, looks at +z ----------
+export class CalendarPad extends THREE.Group {
+  constructor({ day = '31', month = 'ДЕКАБРЬ', paper = '#fff6e4', head = '#e2453c', seed = 91, size = 1 } = {}) {
+    super(); this.o = { seed, skin: paper }; this.scale.setScalar(size); const b = this.body = new THREE.Group(); this.add(b);
+    const wood = mat('#8a4f30'), pm = mat(paper, { roughness: .9, emissive: paper, emissiveIntensity: .14 }), red = mat(head, { roughness: .6, emissive: head, emissiveIntensity: .12 });
+    box(.92, 1.22, .06, wood, 0, .61, -.08, b); box(.86, .24, .12, red, 0, 1.08, 0, b);
+    const mn = sign(month, { w: .72, h: .17, bg: head, ink: '#fff6e0', size: .8 }); mn.position.set(0, 1.075, .064); b.add(mn);
+    for (const x of [-.26, .26]) mesh(new THREE.TorusGeometry(.06, .016, 6, 14), mat('#dfe6f0', { metalness: .6, roughness: .25 }), x, 1.2, .02, b).rotation.y = Math.PI / 2;
+    for (let i = 0; i < 3; i++) box(.82 - i * .012, .012, .05, C(paper).multiplyScalar(.8), 0, .03 + i * .016, -.02, b); // the edges of the sheets underneath
+    const v = this.hole = new THREE.Group(); v.position.set(0, .51, -.045); b.add(v); box(.8, .9, .012, new THREE.MeshBasicMaterial({ color: '#0a0620' }), 0, 0, 0, v);
+    this.swirl = new THREE.Group(); this.swirl.position.z = .012; v.add(this.swirl); const r = rng(seed); for (let i = 0; i < 46; i++) { const u = i / 46, a = u * 14 + r() * .5, q = .03 + u * .34; const s = ico(.008 + r() * .012, 0, glow(['#8a7bff', '#5de0ff', '#ffffff'][i % 3], 1.7), Math.cos(a) * q, Math.sin(a) * q, 0, this.swirl); s.castShadow = false; }
+    const pg = this.page = new THREE.Group(); pg.position.set(0, .96, 0); b.add(pg); const sh = this.sheet = new THREE.Group(); sh.position.y = -.45; pg.add(sh);
+    box(.82, .9, .025, pm, 0, 0, 0, sh).userData.keep = 1;
+    const num = sign(day, { w: .42, h: .26, bg: paper, ink: head, size: .98 }); num.material.emissive = C('#ffffff'); num.material.emissiveIntensity = .14; num.material.emissiveMap = num.material.map; num.position.set(0, .29, .015); sh.add(num);
+    const hd = this.head = new THREE.Group(); hd.position.set(0, -.1, .012); hd.scale.set(1.08, 1.02, .22); sh.add(hd); faceOn(this, hd, paper, '#6a3a26'); this.face.cheeks.forEach(c => { c.material.color.set('#ff5f7a'); });
+    this.arms = [-1, 1].map(s => { const g = new THREE.Group(); g.position.set(s * .41, -.12, .02); sh.add(g); cyl(.022, .022, .26, 5, C(paper).multiplyScalar(.82), 0, -.12, 0, g); ico(.058, 1, '#fff1dc', 0, -.26, 0, g); return g; });
+    const w = this.maw = new THREE.Group(); w.position.set(0, -.262, .075); sh.add(w); const oval = (rx, ry, col, z) => { const m = new THREE.Mesh(new THREE.CircleGeometry(1, 26), new THREE.MeshBasicMaterial({ color: col })); m.scale.set(rx, ry, 1); m.position.z = z; w.add(m); return m; };
+    oval(.2, .14, '#7a1f2e', 0); oval(.165, .11, '#3a0a18', .002); oval(.11, .045, '#e0566a', .004).position.y = -.065;
+    for (let i = 0; i < 5; i++) { const x = (i - 2) * .064, y = .112 * Math.sqrt(1 - (x / .19) ** 2); for (const k of [1, -1]) { const c = mesh(new THREE.ConeGeometry(.031, .065, 4), glow('#fff8ea', 1.05), x, k * y, .07, w); c.rotation.z = k > 0 ? Math.PI : 0; c.scale.z = .5; } }
+    this.traverse(o => { o.castShadow = false; }); this.lift(0); this.bite(0);
+  }
+  lift(k) { this.page.position.set(k * .52, .96 + k * .2, k * .12); this.page.rotation.z = -k * .42; this.page.scale.setScalar(1 - k * .42); this.hole.visible = k > .02; return this; } // the sheet tears off and hangs aside, showing what is behind
+  bite(k) { this.maw.visible = k > .02; this.maw.scale.set(1, Math.max(.05, k), 1); this.face.mo.visible = !this.maw.visible; if (this.maw.visible) this.face.to.visible = false; return this; } // a big chomping mouth with teeth; call after stone()
+  arm(i, fwd = 0, out = .6) { this.arms[i].rotation.set(-fwd, 0, (i ? 1 : -1) * out); return this; }
+  hop(t, k = 1, f = 8) { const s = Math.abs(Math.sin(t * f)); this.body.position.y = s * .07 * k; this.body.scale.set(1 + (.5 - s) * .07 * k, 1 - (.5 - s) * .08 * k, 1); this.body.rotation.z = Math.sin(t * f * .5) * .07 * k; return this; }
+}
+CalendarPad.prototype.setFace = Person.prototype.setFace;

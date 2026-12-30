@@ -1,17 +1,18 @@
 {
-  "number": 35,
-  "title": "Пельмень зовёт мамой",
+  "number": 36,
+  "title": "Последний листок",
   "scenes": [
-    {"id": "spoon", "music": "groove", "lines": ["[high] *Мама*?!", "Это тебе *пельмень*!"], "tail": 0.15, "lead": 0.05, "sfx": [[0, "boing"]]},
-    {"id": "pot", "music": "chase", "lines": ["А из кастрюли лезут ещё *сорок*!"], "tail": 0.2, "sfx": [[0, "splash"], [0.6, "pops"]]},
-    {"id": "beard", "music": "chase", "lines": ["[yell] Какая *мама*, *блядь*?! У меня *борода*!"], "tail": 0.15, "sfx": [[0, "hit"]]},
-    {"id": "call", "music": "chase", "lines": ["[yell] *PearMind*, объясни им, *кто я*!"], "tail": 0.15, "sfx": [[0, "whoosh"]]},
-    {"id": "promo", "music": "bright", "lines": ["[pear] *Чао*, бамбини! Это ваша *мамма*!"], "tail": 0.25, "sfx": [[0, "logo"]]},
-    {"id": "ravioli", "music": "groove", "lines": ["[high] *Мамма миа*! Мы теперь *равиоли*!"], "tail": 0.2, "sfx": [[0, "boing"]]},
-    {"id": "want", "music": "chase", "lines": ["Требуют *пиццу*, сказку и на *ручки*. *Пиздец*!"], "tail": 0.2, "sfx": [[0, "squeak"], [2.0, "hit"]]},
-    {"id": "tuck", "music": "wonder", "lines": ["Ты укрываешь всех *полотенцем*. *Тишина*."], "tail": 0.25, "sfx": [[0, "whoosh"]]},
-    {"id": "ate", "music": "warm", "lines": ["[whisper] *Мам*... а ты сам-то *ел*?"], "tail": 0.35, "sfx": [[0, "chime"]]},
-    {"id": "sniff", "music": "warm", "lines": ["И у тебя защипало в *носу*."], "tail": 0.3},
-    {"id": "ask", "music": "bright", "lines": ["А ты сегодня хоть *поел*?"], "tail": 1.2, "sfx": [[0.3, "boing"], [1.2, "logo"]]}
+    {"id": "bite", "music": "groove", "lines": ["*Ай*! Тебя кусает *календарь*!"], "tail": 0.15, "lead": 0.05, "sfx": [[0, "boing"], [0.3, "squeak"]]},
+    {"id": "beg", "music": "chase", "lines": ["[high] Не рви, *блядь*! Я *последний*!"], "tail": 0.15, "sfx": [[0, "squeak"]]},
+    {"id": "hole", "music": "chase", "lines": ["А за ним *дыра*! Год не *привезли*!"], "tail": 0.2, "sfx": [[0, "whoosh"], [0.9, "hit"]]},
+    {"id": "deal", "music": "groove", "lines": ["[high] Сначала *доделай* старый!"], "tail": 0.15, "sfx": [[0, "boing"]]},
+    {"id": "call", "music": "chase", "lines": ["[yell] *PearMind*, я за год ничего не *успел*!"], "tail": 0.15, "sfx": [[0, "whoosh"]]},
+    {"id": "promo", "music": "bright", "lines": ["[pear] *Тсс*! Я на твоей видеокарте. *Никому* не скажу!"], "tail": 0.25, "sfx": [[0, "logo"]]},
+    {"id": "heard", "music": "chase", "lines": ["[high] А *я* слышал! Ну ты и *лентяй*, *пиздец*!"], "tail": 0.2, "sfx": [[0, "hit"]]},
+    {"id": "press", "music": "groove", "lines": ["Ты качаешь *пресс*. *Раз*! И всё, *нахуй*!"], "tail": 0.2, "sfx": [[0, "boing"], [1.5, "hit"]]},
+    {"id": "mum", "music": "warm", "lines": ["Звонишь *маме*. А она: *сам*?! *Охуеть*!"], "tail": 0.25, "sfx": [[0, "chime"]]},
+    {"id": "tear", "music": "wonder", "lines": ["[whisper] *Молодец*. Теперь *рви*."], "tail": 0.25, "sfx": [[0, "chime"]]},
+    {"id": "again", "music": "groove", "lines": ["А *первое* января кусает тот же *палец*, *сука*!"], "tail": 0.3, "sfx": [[0, "whoosh"], [0.9, "boing"]]},
+    {"id": "ask", "music": "bright", "lines": ["А *ты* что не успел за *год*?"], "tail": 1.1, "sfx": [[0.3, "boing"], [1.1, "logo"]]}
   ]
 }
