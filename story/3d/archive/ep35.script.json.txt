@@ -1,0 +1,17 @@
+{
+  "number": 35,
+  "title": "Пельмень зовёт мамой",
+  "scenes": [
+    {"id": "spoon", "music": "groove", "lines": ["[high] *Мама*?!", "Это тебе *пельмень*!"], "tail": 0.15, "lead": 0.05, "sfx": [[0, "boing"]]},
+    {"id": "pot", "music": "chase", "lines": ["А из кастрюли лезут ещё *сорок*!"], "tail": 0.2, "sfx": [[0, "splash"], [0.6, "pops"]]},
+    {"id": "beard", "music": "chase", "lines": ["[yell] Какая *мама*, *блядь*?! У меня *борода*!"], "tail": 0.15, "sfx": [[0, "hit"]]},
+    {"id": "call", "music": "chase", "lines": ["[yell] *PearMind*, объясни им, *кто я*!"], "tail": 0.15, "sfx": [[0, "whoosh"]]},
+    {"id": "promo", "music": "bright", "lines": ["[pear] *Чао*, бамбини! Это ваша *мамма*!"], "tail": 0.25, "sfx": [[0, "logo"]]},
+    {"id": "ravioli", "music": "groove", "lines": ["[high] *Мамма миа*! Мы теперь *равиоли*!"], "tail": 0.2, "sfx": [[0, "boing"]]},
+    {"id": "want", "music": "chase", "lines": ["Требуют *пиццу*, сказку и на *ручки*. *Пиздец*!"], "tail": 0.2, "sfx": [[0, "squeak"], [2.0, "hit"]]},
+    {"id": "tuck", "music": "wonder", "lines": ["Ты укрываешь всех *полотенцем*. *Тишина*."], "tail": 0.25, "sfx": [[0, "whoosh"]]},
+    {"id": "ate", "music": "warm", "lines": ["[whisper] *Мам*... а ты сам-то *ел*?"], "tail": 0.35, "sfx": [[0, "chime"]]},
+    {"id": "sniff", "music": "warm", "lines": ["И у тебя защипало в *носу*."], "tail": 0.3},
+    {"id": "ask", "music": "bright", "lines": ["А ты сегодня хоть *поел*?"], "tail": 1.2, "sfx": [[0.3, "boing"], [1.2, "logo"]]}
+  ]
+}

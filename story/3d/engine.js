@@ -509,3 +509,24 @@ export class Brow extends THREE.Group {
   bare(on = true) { this.head.visible = !on; this.legs.forEach(g => { g.visible = !on; }); this.arms.forEach(g => { g.visible = !on; }); return this; } // a plain eyebrow sitting on someone's face
 }
 Brow.prototype.setFace = Person.prototype.setFace;
+
+// ---------- episode 35: pelmeni who think you are their mother. About .8 wide at size 1, feet y=0; ravioli(true) gives them a square edge and a moustache ----------
+export class Pelmen extends THREE.Group {
+  constructor({ dough = '#ffe4bc', seed = 81, size = 1 } = {}) {
+    super(); this.o = { seed, skin: dough }; this.scale.setScalar(size); const b = this.body = new THREE.Group(); this.add(b);
+    const m = mat(dough, { roughness: .6, emissive: '#b0764a', emissiveIntensity: .12 }), d = mat(C(dough).multiplyScalar(.9), { roughness: .6, emissive: '#b0764a', emissiveIntensity: .12 });
+    const hd = this.head = new THREE.Group(); hd.position.y = HY * .95; b.add(hd);
+    const g = new THREE.IcosahedronGeometry(1, 3); g.scale(HX, HY, HZ); mesh(g, m, 0, 0, 0, hd);
+    const round = this.round = new THREE.Group(), square = this.square = new THREE.Group(); hd.add(round, square);
+    for (let i = 0; i < 13; i++) { const a = -.22 * Math.PI + i / 12 * 1.44 * Math.PI, q = ico(.085, 1, d, Math.cos(a) * HX * 1.08, Math.sin(a) * HY * 1.06, -.05, round); q.scale.z = .55; }
+    ico(.09, 1, d, 0, HY * 1.14, -.05, round).scale.set(.8, 1.2, .6);
+    for (let i = 0; i < 9; i++) { const u = (i / 8 - .5) * 2; for (const [x, y] of [[u * .42, .37], [u * .42, -.33], [-.42, u * .35], [.42, u * .35]]) { const c = mesh(new THREE.ConeGeometry(.055, .1, 4), '#ffd27a', x, y, -.07, square); c.rotation.z = Math.atan2(y, x) - Math.PI / 2; } }
+    box(.82, .7, .1, d, 0, .02, -.12, square);
+    const fc = new THREE.Group(); hd.add(fc); faceOn(this, fc, dough, '#8a5a30');
+    const st = this.tache = new THREE.Group(); st.position.set(0, -.088, HZ + .012); hd.add(st); for (const k of [-1, 1]) { const c = mesh(new THREE.ConeGeometry(.038, .19, 6), '#3a2016', k * .09, .004, -.012, st); c.rotation.z = -k * (Math.PI / 2 - .3); c.rotation.y = k * .25; }
+    this.traverse(o => { o.castShadow = false; }); this.ravioli(false);
+  }
+  ravioli(on) { this.round.visible = !on; this.square.visible = on; this.tache.visible = on; return this; }
+  hop(t, k = 1, f = 8) { const s = Math.abs(Math.sin(t * f)); this.body.position.y = s * .16 * k; this.body.scale.set(1 + (.5 - s) * .12 * k, 1 - (.5 - s) * .14 * k, 1); this.body.rotation.z = Math.sin(t * f * .5) * .1 * k; return this; }
+}
+Pelmen.prototype.setFace = Person.prototype.setFace;
