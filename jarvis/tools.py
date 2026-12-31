@@ -17,12 +17,16 @@ DETACHED = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CRE
 
 SAFE_CMDS = {"dir", "whoami", "hostname", "ver", "tasklist", "ipconfig", "date", "time", "systeminfo",
              "get-date", "get-process", "get-childitem", "ls", "pwd", "get-location"}
-IPCONFIG_BAD = ("/release", "/renew", "/flushdns", "/registerdns", "/setclassid")
+IPCONFIG_BAD = ("release", "renew", "flushdns", "registerdns", "setclassid")     # и варианты с «6»
 META = re.compile(r"[;&|<>`^%$\n\r(){}@]")     # скобки в PowerShell выполняют вложенную команду: dir (rm файл)
 # запускают произвольные команды: через launch_app они обходили бы вопрос «Разрешить?»
 SHELLS = {"cmd", "powershell", "pwsh", "wscript", "cscript", "mshta", "rundll32", "regsvr32", "reg", "schtasks", "wmic",
           "msiexec", "certutil", "bitsadmin", "bash", "wsl", "python", "pythonw", "py", "node", "sc", "net", "wt"}
-SCRIPTS = (".bat", ".cmd", ".ps1", ".vbs", ".vbe", ".js", ".jse", ".wsf", ".hta", ".reg", ".msi", ".scr", ".lnk")
+SCRIPTS = (".bat", ".cmd", ".ps1", ".vbs", ".vbe", ".js", ".jse", ".wsf", ".hta", ".reg", ".msi", ".scr", ".lnk", ".pif")
+# только этим программам можно передать аргументы без вопроса, и только безобидные (см. harmless_args)
+BROWSERS = {"chrome", "msedge", "firefox", "opera", "brave"}
+VIEWERS = {"notepad", "mspaint"}
+ASK_ALWAYS = {"logoff"}      # действуют сразу, даже без аргументов
 
 _DROOT = r"[a-z]:[\\/]\*?['\"]?(\s|$)"
 HARD_BLOCK = [re.compile(p, re.I) for p in (
@@ -104,9 +108,24 @@ def is_safe_command(cmd):
         return False
     if not parts or parts[0].lower() not in SAFE_CMDS:
         return False
-    if parts[0].lower() == "ipconfig" and any(a.lower() in IPCONFIG_BAD for a in parts[1:]):
+    if parts[0].lower() == "ipconfig" and any(a.lower().lstrip("/-").startswith(IPCONFIG_BAD) for a in parts[1:]):
         return False
     return True
+
+
+def harmless_args(name, stem, args):
+    """Аргументы, которые только открывают что-то: ссылку в браузере, файл в блокноте, папку в проводнике.
+    Всё остальное (shutdown /s, ключи запуска, скрипт через explorer) требует вопроса."""
+    if re.search(r"[\\/]", name):        # свой exe по пути может называться как угодно
+        return False
+    if stem in BROWSERS:
+        return all(re.match(r"https?://\S+$", a, re.I) for a in args)
+    if stem in VIEWERS:                    # без ключей (/p печатает) и сетевых путей
+        return all(a and not a.startswith(("/", "-", "\\\\")) for a in args)
+    if stem == "explorer" and len(args) == 1:
+        p = args[0]
+        return not p.startswith(("\\\\", "//")) and os.path.isabs(p) and os.path.isdir(p)
+    return False
 
 
 def blocked_reason(cmd):
@@ -176,14 +195,25 @@ class Toolbox:
         args = [str(x) for x in (a.get("args") or [])]
         if not name:
             return "не указано имя программы"
-        base = re.split(r"[\\/]", name.lower())[-1]
+        base = re.split(r"[\\/]", name.lower())[-1].rstrip(" .")      # Windows отбрасывает точки в конце имени
         stem = base[:-4] if base.endswith((".exe", ".com")) else base
-        if (stem in SHELLS and args) or base.endswith(SCRIPTS):
+        script = (stem in SHELLS and args) or base.endswith(SCRIPTS)
+        if script or args or stem in ASK_ALWAYS:
+            # запуск с аргументами проверяется так же, как команда PowerShell
             full = subprocess.list2cmdline([name] + args)
-            why = blocked_reason(full)
-            if why:
-                return "отказ: " + why
-            if not self._ask_command(full):
+            short = subprocess.list2cmdline([stem] + args)     # «format.com D:» и полный путь -> «format D:»
+            harmless = not script and harmless_args(name, stem, args)
+            if not (harmless and stem in BROWSERS):            # в адресе сайта запретных слов не ищем
+                why = blocked_reason(full) or blocked_reason(short)
+                if why:
+                    return "отказ: " + why
+            if script:
+                need_ask = True
+            elif self.auto_mode:
+                need_ask = bool(DELETE_RX.search(short))
+            else:
+                need_ask = self._always() or stem in ASK_ALWAYS or not harmless
+            if need_ask and not self._ask_command(full):
                 return "пользователь отклонил запуск"
         exe = shutil.which(name)
         try:
