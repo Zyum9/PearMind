@@ -1,0 +1,17 @@
+{
+  "number": 37,
+  "title": "Ты теперь ёлка",
+  "scenes": [
+    {"id": "nose", "music": "groove", "lines": ["[gramps] Не *моргай*! Ты теперь *ёлка*!"], "tail": 0.15, "lead": 0.05, "sfx": [[0, "boing"], [0.3, "chime"]]},
+    {"id": "human", "music": "chase", "lines": ["[yell] Дед, я вообще-то *человек*!"], "tail": 0.15, "sfx": [[0, "whoosh"]]},
+    {"id": "cat", "music": "chase", "lines": ["А по ноге уже лезет *кот*, *блядь*!"], "tail": 0.2, "sfx": [[0, "squeak"], [1.14, "hit"]]},
+    {"id": "beard", "music": "groove", "lines": ["[gramps] Три дня не *брился*? *Колючий*, *годишься*!"], "tail": 0.15, "sfx": [[0, "boing"]]},
+    {"id": "call", "music": "chase", "lines": ["[yell] *PearMind*, напиши *маме*: спасай!"], "tail": 0.15, "sfx": [[0, "whoosh"]]},
+    {"id": "promo", "music": "bright", "lines": ["[pear] *Написал*! Мама спрашивает: а где *звезда*?!"], "tail": 0.2, "sfx": [[0, "logo"]]},
+    {"id": "star", "music": "groove", "lines": ["Тут *котик* прыгает тебе прямо на *макушку*!"], "tail": 0.2, "sfx": [[0.54, "whoosh"], [1.04, "boing"]]},
+    {"id": "gifts", "music": "wonder", "lines": ["Бьют *куранты*. Тебе под ноги кладут *подарки*!"], "tail": 0.2, "sfx": [[0, "chime"]]},
+    {"id": "hug", "music": "warm", "lines": ["И все тебя *обнимают*. Впервые за целый *год*!"], "tail": 0.25, "sfx": [[0, "chime"]]},
+    {"id": "march", "music": "groove", "lines": ["[gramps] *Хорошая* ёлка. Стоишь до *марта*.", "[yell] До *марта*?! *Пиздец*!"], "tail": 0.25, "sfx": [[1.14, "chime"], [1.54, "squeak"]]},
+    {"id": "ask", "music": "bright", "lines": ["А у тебя *ёлка* уже *наряжена*?"], "tail": 1.0, "sfx": [[0.3, "boing"], [1.1, "logo"]]}
+  ]
+}
