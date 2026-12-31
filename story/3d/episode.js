@@ -1,220 +1,194 @@
-// Episode 37: New Year's Eve, no tree was delivered, so grandpa decorates you. The cat brings the star.
+// Episode 38: a few minutes to midnight, you peel a mandarin and it wants its jacket back. Aqua kitchen, a stopped clock.
 import * as E from './engine.js';
-const { THREE, V, C, Person, Pear, Cat, pose, mood, mix, mixMood, seg, ease, lerp, clamp, back, rng, shot } = E;
+const { THREE, V, C, Person, Pear, Mandarin, pose, mood, mix, mixMood, seg, ease, lerp, clamp, back, rng, shot } = E;
 
-const HERO = { top: '#2f8f5a', pants: '#24406a', hair: '#5a2f22', skin: '#f0b08a', shoes: '#f4ead8', size: 1, seed: 23 };
-const GRAMPS = { top: '#4f6fd0', pants: '#4a3a4a', hair: '#e8e6f0', skin: '#eaa888', style: 'grey', size: .95, seed: 41, glasses: true, scarf: '#d8443f' };
-const GRAN = { top: '#c85a9a', pants: '#4a2a52', hair: '#d8d4e4', skin: '#f2bb98', style: 'long', size: .88, seed: 12 };
-const mouth = (a, base = .06) => base + .94 * a;
+const HERO = { top: '#2f6fe0', pants: '#2c2f52', hair: '#e0a33c', skin: '#f3b48e', shoes: '#f4ead8', size: 1, seed: 57, scarf: '#ffd23f' };
+const BARE = { ...HERO, top: '#f4f0f6', scarf: undefined };
+const mouth = (a, base = .08) => base + .92 * a;
 const bang = (t, a, k = 17) => t > a ? Math.exp(-(t - a) * 5) * Math.sin((t - a) * k) : 0;
-const world = (o, x, y, z) => { o.updateWorldMatrix(true, false); return o.localToWorld(V(x, y, z)); };
 const eyes = (p, m, t, o = {}) => p.stone(m, t, { lid: .03, red: 0, pupil: 1.05, ...o });
-const nocast = g => { g.traverse(o => { o.castShadow = false; }); return g; };
-
-function bauble(col, r = .058) { const g = new THREE.Group(); E.ico(r, 2, E.mat(col, { roughness: .2, metalness: .35, emissive: col, emissiveIntensity: .45 }), 0, 0, 0, g); E.cyl(r * .3, r * .3, r * .35, 8, '#ffd27a', 0, r, 0, g); E.ico(r * .22, 1, E.glow('#ffffff', 1.3), -r * .35, r * .35, r * .82, g); return nocast(g); }
-
-// you, dressed as a fir tree
-function tree(s, x = 0, z = 0, ry = 0, { noseBall = true } = {}) {
-  const h = E.redEyes(new Person(HERO)).at(x, z, ry); s.add(h);
-  const cg = new THREE.Group(); h.add(cg);
-  const tiers = [[.56, .46, .34, '#1d7a44'], [.45, .42, .62, '#239050'], [.34, .38, .88, '#2aa25a']];
-  tiers.forEach(([r, hh, y, col], i) => { E.mesh(E.jitter(new THREE.ConeGeometry(r, hh, 11, 2), .035, 50 + i), col, 0, y, 0, cg); });
-  const cols = ['#ff4f6a', '#ffd23f', '#4fd8ff', '#c07bff'], lights = [];
-  const at = (tier, a, u) => { const [r, hh, y] = tiers[tier], rr = r * (1 - u) + .02; return V(Math.sin(a) * rr, y - hh / 2 + u * hh, Math.cos(a) * rr); };
-  [[0, -.75, .22], [0, .3, .14], [0, 1.0, .3], [1, -.35, .24], [1, .7, .18], [2, -.7, .24], [2, .25, .2]].forEach(([k, a, u], i) => { const b = bauble(cols[i % 4]); b.position.copy(at(k, a, u)); cg.add(b); });
-  for (let i = 0; i < 30; i++) { const u = i / 30, k = Math.min(2, Math.floor(u * 3)), v = (u * 3) % 1, q = E.ico(.017, 1, E.glow(['#fff0a0', '#ff9ab0', '#9affee'][i % 3], 2.4), 0, 0, 0, cg); q.position.copy(at(k, -1.5 + (i % 10) * .33, .1 + (i % 10 < 5 ? v * .5 : .5 - v * .3))).multiply(V(1.03, 1, 1.03)); q.castShadow = false; lights.push(q); }
-  // nose bauble and three days of stubble
-  if (noseBall) { const nb = h.nb = bauble('#ff3550', .056); nb.position.set(0, -.068, .392); h.skull.add(nb); }
-  const r = rng(9); for (let i = 0; i < 70; i++) { const px = (r() - .5) * .36, py = -.19 - r() * .1; const q = 1 - (px / .35) ** 2 - (py / .345) ** 2; if (q < .05) continue; const d = E.ico(.0055, 0, E.mat('#7a4a38'), px, py, .325 * Math.sqrt(q) + .004, h.skull); d.castShadow = false; }
-  h.tick = t => { lights.forEach((q, i) => q.scale.setScalar(.7 + .6 * Math.max(0, Math.sin(t * 5 + i * 1.7)))); if (h.nb) h.nb.rotation.z = Math.sin(t * 4) * .2; };
-  h.spread = (t, a = 1.15, extra = {}) => h.setPose({ ...pose.idle(t), zL: a + Math.sin(t * 2.3) * .03, zR: a - Math.sin(t * 2.3) * .03, eL: .25, eR: .25, ...extra });
-  return h;
+const person = (s, o, x, z, ry = 0) => { const p = E.redEyes(new Person(o)).at(x, z, ry); s.add(p); return p; };
+const mando = (s, x, y, z, size = .6, ry = 0, seed = 101) => { const m = new Mandarin({ size, seed }); m.position.set(x, y, z); m.rotation.y = ry; s.add(m); return m; };
+const pear = (s, x, y, z, size = .5, ry = 0) => { const p = new Pear({ size, eyes: 1.12 }); p.position.set(x, y, z); p.rotation.y = ry; s.add(p); return p; };
+function strip(col = '#ff7a12') { // a curl of peel
+  const g = new THREE.Group(), m = E.mat(col, { side: THREE.DoubleSide, emissive: '#a84400', emissiveIntensity: .2 }), w = E.mat('#ffe2b0', { side: THREE.DoubleSide });
+  for (const [r, mm] of [[.16, m], [.15, w]]) { const q = E.mesh(new THREE.TorusGeometry(r, mm === m ? .045 : .03, 5, 16, Math.PI * 1.35), mm, 0, 0, 0, g); q.scale.z = .45; }
+  g.traverse(o => { o.castShadow = false; }); return g;
 }
-function old(s, x, z, ry, o = GRAMPS) {
-  const g = E.redEyes(new Person(o)).at(x, z, ry); s.add(g);
-  if (o === GRAMPS) for (const k of [-1, 1]) { const c = E.mesh(new THREE.ConeGeometry(.05, .17, 7), '#f4f2fa', k * .075, -.1, .34, g.skull); c.rotation.z = -k * (Math.PI / 2 - .35); c.castShadow = false; }
-  return g;
-}
-const cat = (s, x, y, z, size = .42) => { const c = new Cat({ col: '#f09a4a', seed: 5 }); c.scale.setScalar(size); c.position.set(x, y, z); s.add(c); return nocast(c); };
-const pear = (s, x, y, z, size = .46, ry = 0) => { const p = new Pear({ size, eyes: 1.12 }); p.position.set(x, y, z); p.rotation.y = ry; s.add(p); return p; };
-function gift(col, rib, w = .3, hh = .24) { const g = new THREE.Group(); E.box(w, hh, w, col, 0, hh / 2, 0, g); E.box(w + .012, hh + .012, .055, rib, 0, hh / 2, 0, g); E.box(.055, hh + .014, w + .012, rib, 0, hh / 2, 0, g); for (const k of [-1, 1]) E.ico(.05, 0, rib, k * .05, hh + .035, 0, g).scale.set(1.2, .7, .7); return g; }
 function firework(s, x, y, z, col, at, seed) {
-  const r = rng(seed), n = 50, o = new THREE.InstancedMesh(new THREE.OctahedronGeometry(.018, 0), E.glow(col, 2), n), M = new THREE.Matrix4(); o.frustumCulled = false; s.add(o);
+  const r = rng(seed), n = 48, o = new THREE.InstancedMesh(new THREE.OctahedronGeometry(.02, 0), E.glow(col, 2), n), M = new THREE.Matrix4(); o.frustumCulled = false; s.add(o);
   const d = [...Array(n)].map(() => { const a = r() * 6.283, u = r() * 2 - 1, q = Math.sqrt(1 - u * u); return [Math.cos(a) * q, u, .5 + r() * .5]; });
-  o.tick = t => { const k = (((t - at) % 1.4) + 1.4) % 1.4 / 1.1, on = t >= at && k < 1; d.forEach(([a, b, e], i) => { const q = (1 - (1 - clamp(k)) ** 3) * .34 * e, sc = on ? (1 - k) * (.6 + e) : 0; M.makeScale(sc, sc, sc).setPosition(x + a * q, y + b * q - k * k * .12, z); o.setMatrixAt(i, M); }); o.instanceMatrix.needsUpdate = true; };
+  o.tick = t => { const k = (((t - at) % 1.1) + 1.1) % 1.1 / .9, on = t >= at && k < 1; d.forEach(([a, b, e], i) => { const q = (1 - (1 - clamp(k)) ** 3) * .42 * e, sc = on ? (1 - k) * (.7 + e) : 0; M.makeScale(sc, sc, sc).setPosition(x + a * q, y + b * q - k * k * .12, z); o.setMatrixAt(i, M); }); o.instanceMatrix.needsUpdate = true; };
   o.tick(0); return o;
 }
 
-// ---------- grandpa's living room: brick-red wall, fireplace, a snowy window, a wall clock ----------
-function room() {
-  const s = new THREE.Scene(), cam = E.camera(38), g = new THREE.Group(); s.background = C('#7a2c34');
-  E.box(8, 5, .14, '#a8424a', 0, 2.3, -1.95, g);
-  for (let i = 0; i < 17; i++) E.box(.07, 4.6, .02, '#b95258', -3.2 + i * .4, 2.4, -1.87, g);
-  E.box(8, .8, .06, '#7a4a34', 0, .4, -1.84, g); E.box(8, .07, .09, '#e8c08a', 0, .82, -1.82, g);
-  for (let i = 0; i < 22; i++) E.box(.36, .06, 6, i % 2 ? '#a86a44' : '#96593a', -3.8 + i * .365, -.035, .9, g);
-  E.cyl(1.25, 1.25, .012, 28, '#3a5a9a', 0, .004, .1, g); E.cyl(1.0, 1.0, .016, 28, '#e8c87a', 0, .006, .1, g); E.cyl(.86, .86, .02, 28, '#c85048', 0, .008, .1, g);
-  // fireplace
-  const FX = -1.15; E.box(1.0, 1.05, .34, '#c9a184', FX, .52, -1.72, g); E.box(1.18, .09, .46, '#6a3a28', FX, 1.09, -1.68, g); E.box(.6, .62, .06, '#2a1418', FX, .36, -1.54, g);
-  for (let i = 0; i < 5; i++) E.box(.19, .12, .02, '#a87860', FX - .38 + i * .19, .84 + (i % 2) * .02, -1.545, g);
-  ['#4fd8ff', '#ffd23f', '#ff6a8a'].forEach((c, i) => { E.box(.11, .2, .06, c, FX - .3 + i * .3, .93 - .04, -1.5, g); E.box(.15, .07, .065, c, FX - .28 + i * .3, .78, -1.5, g); });
+// ---------- the kitchen at night: aqua tiles, a snowy window, a big wall clock, a table with a checked cloth ----------
+const TY = .78; // table top
+function kitchen({ table = true, tz = .35, clockX = -.62, clockY = 2.2 } = {}) {
+  const s = new THREE.Scene(), cam = E.camera(38), g = new THREE.Group(); s.background = C('#155a66');
+  E.box(8, 5, .14, '#1f7a86', 0, 2.3, -1.9, g);
+  for (let i = 0; i < 17; i++) for (let j = 0; j < 5; j++) E.box(.24, .24, .03, (i + j) % 2 ? '#2b93a0' : '#35a3ad', -2.1 + i * .26, .65 + j * .26, -1.82, g);
+  for (let i = 0; i < 22; i++) E.box(.36, .06, 6, i % 2 ? '#c99a6a' : '#b8875a', -3.8 + i * .365, -.035, .9, g);
   // window
-  const WX = .9, WY = 1.95; E.box(1.12, 1.32, .08, '#fff1dc', WX, WY, -1.86, g);
+  const WX = .78, WY = 2.05; E.box(1.0, 1.14, .08, '#fff1dc', WX, WY, -1.82, g);
+  // shelf with jars
+  E.box(1.1, .06, .26, '#fff1dc', -.8, 1.55, -1.72, g); [['#ff8a5c', -1.15], ['#ffd23f', -.85], ['#ff6f9c', -.55]].forEach(([c, x]) => { E.cyl(.09, .09, .2, 10, c, x, 1.68, -1.72, g); E.cyl(.095, .095, .04, 10, '#fff6e4', x, 1.8, -1.72, g); });
+  if (table) { E.box(1.9, .07, 1.0, '#e8584a', 0, TY - .045, tz, g); for (let i = 0; i < 10; i++) for (let j = 0; j < 5; j++) if ((i + j) % 2) E.box(.19, .006, .2, '#fff1dc', -.855 + i * .19, TY - .008, tz - .4 + j * .2, g); for (const x of [-.82, .82]) for (const z of [-.38, .38]) E.cyl(.04, .03, TY - .08, 7, '#8a5030', x, (TY - .08) / 2, tz + z, g); }
   s.add(E.bake(g, .05));
-  const skyM = new THREE.MeshBasicMaterial({ color: '#2a3a8a' }), pane = E.box(.98, 1.18, .02, skyM, WX, WY, -1.81, s); pane.castShadow = false;
-  const hills = []; for (let i = 0; i < 4; i++) { const q = E.cyl(.22, .22, .012, 16, E.glow('#c8d8ff', .9), WX - .36 + i * .24, WY - .59 + (i % 2) * .03, -1.795, s); q.rotation.x = Math.PI / 2; q.scale.z = .55; q.castShadow = false; hills.push(q); }
-  const moon = E.cyl(.1, .1, .012, 20, E.glow('#fff2c0', 1.4), WX + .22, WY + .33, -1.792, s); moon.rotation.x = Math.PI / 2; moon.castShadow = false;
-  for (const [w, hh] of [[.05, 1.2], [1.0, .05]]) E.box(w, hh, .03, '#fff1dc', WX, WY, -1.77, s).castShadow = false;
-  E.box(1.24, .08, .2, '#fff1dc', WX, WY - .68, -1.8, s);
-  const snow = E.gust(40, V(WX, WY + .55, -1.76), V(WX, WY - .5, -1.76), { spread: .38, size: .011, speed: .2 }); s.add(snow);
+  const sky = E.box(.86, 1.0, .02, new THREE.MeshBasicMaterial({ color: '#243a9a' }), WX, WY, -1.76, s); sky.castShadow = false;
+  const moon = E.cyl(.09, .09, .012, 20, E.glow('#fff2c0', 1.4), WX + .22, WY + .28, -1.745, s); moon.rotation.x = Math.PI / 2; moon.castShadow = false;
+  for (const [w, h] of [[.045, 1.0], [.86, .045]]) E.box(w, h, .03, '#fff1dc', WX, WY, -1.72, s).castShadow = false;
+  const snow = E.gust(40, V(WX, WY + .46, -1.73), V(WX, WY - .42, -1.73), { spread: .34, size: .011, speed: .2 }); s.add(snow);
   // clock
-  const CX = -.25, CY = 2.45; E.cyl(.27, .27, .06, 24, '#e8b84a', CX, CY, -1.84, s).rotation.x = Math.PI / 2; E.cyl(.22, .22, .07, 24, '#fff6e4', CX, CY, -1.83, s).rotation.x = Math.PI / 2;
-  for (let i = 0; i < 12; i++) E.box(.014, .035, .01, '#3a2030', CX + Math.sin(i / 12 * 6.283) * .18, CY + Math.cos(i / 12 * 6.283) * .18, -1.79, s).rotation.z = -i / 12 * 6.283;
-  const hand = (len, w) => { const p = new THREE.Group(); p.position.set(CX, CY, -1.78); s.add(p); E.box(w, len, .01, '#2a1420', 0, len / 2, 0, p).castShadow = false; return p; }, hr = hand(.11, .022), mn = hand(.17, .015);
-  hr.rotation.z = 0; mn.rotation.z = .5;
-  // garland and fire
-  const gar = []; for (let i = 0; i < 19; i++) { const u = i / 18, b = E.ico(.032, 1, E.glow(['#ffd23f', '#ff7a9a', '#7dffea'][i % 3], 2.1), lerp(-2, 2, u), 3.05 - Math.abs(Math.sin(u * Math.PI * 2)) * .18, -1.78, s); b.castShadow = false; gar.push(b); }
-  const flames = [0, 1, 2, 3].map(i => { const f = E.mesh(new THREE.ConeGeometry(.08, .3, 6), E.glow(['#ff7a2a', '#ffc040'][i % 2], 1.7), FX - .16 + i * .11, .24, -1.48, s); f.castShadow = false; return f; });
-  const fire = new THREE.PointLight('#ff9a40', 2.6, 3.5, 1.3); fire.position.set(FX, .7, -1.1); s.add(fire);
-  const mo = E.motes(40, [2.6, 2.4, 1.2], { col: '#ffd9a0', k: 1.7, size: .01, rise: .08 }); s.add(mo);
-  E.sunLight(s, V(-.5, .75, .65), '#ffd2a8', 1.45, { target: V(0, 1.1, 0), area: 4 }); E.ambient(s, '#fff0e4', '#7a4a6a', 1.12); E.rimLight(s, V(.3, .35, 4), '#fff2e6', 1.05); E.rimLight(s, V(2.2, 1.2, -.3), '#7ab0ff', 1.2); E.rimLight(s, V(-2.2, 1.2, -.3), '#ffb060', 1.0);
-  return { s, cam, skyM, hills, snow, moon, tick(t) { mo.tick(t); snow.tick(t); gar.forEach((b, i) => b.scale.setScalar(.8 + .4 * Math.max(0, Math.sin(t * 4 + i * 2.1)))); flames.forEach((f, i) => { const k = .8 + .35 * Math.abs(Math.sin(t * 9 + i * 2.2)); f.scale.set(1, k, 1); f.position.y = .1 + .15 * k; }); fire.intensity = 2.4 + Math.sin(t * 13) * .35; } };
+  const CX = clockX, CY = clockY, cg = new THREE.Group(); cg.position.set(CX, CY, -1.76); s.add(cg);
+  E.cyl(.38, .38, .07, 28, '#ffc23a', 0, 0, 0, cg).rotation.x = Math.PI / 2; E.cyl(.31, .31, .08, 28, '#fffaf0', 0, 0, .005, cg).rotation.x = Math.PI / 2;
+  for (let i = 0; i < 12; i++) E.box(i % 3 ? .016 : .028, .055, .01, '#3a2030', Math.sin(i / 12 * 6.283) * .25, Math.cos(i / 12 * 6.283) * .25, .05, cg).rotation.z = -i / 12 * 6.283;
+  const hand = (len, w, z) => { const p = new THREE.Group(); p.position.z = z; cg.add(p); E.box(w, len, .012, '#2a1420', 0, len / 2 - .02, 0, p).castShadow = false; return p; }, hr = hand(.17, .04, .06), mn = hand(.27, .026, .075);
+  hr.rotation.z = .08; mn.rotation.z = .11;
+  const bells = [-1, 1].map(k => { const b = E.ico(.1, 1, '#ffc23a', k * .24, .4, 0, cg); b.scale.y = .7; return b; });
+  const gar = []; for (let i = 0; i < 19; i++) { const u = i / 18, b = E.ico(.032, 1, E.glow(['#ffd23f', '#ff7a9a', '#7dffea'][i % 3], 2.1), lerp(-2, 2, u), 2.92 - Math.abs(Math.sin(u * Math.PI * 2)) * .16, -1.74, s); b.castShadow = false; gar.push(b); }
+  const mo = E.motes(40, [2.4, 2.4, 1.2], { col: '#ffe0a0', k: 1.7, size: .01, rise: .08 }); s.add(mo);
+  E.sunLight(s, V(.5, .75, .65), '#ffe0b8', 1.45, { target: V(0, 1.1, 0), area: 4 }); E.ambient(s, '#f4fbff', '#6a5a72', 1.15); E.rimLight(s, V(-.3, .35, 4), '#fff2e6', 1.05); E.rimLight(s, V(2.2, 1.2, -.3), '#ff9a5a', 1.3); E.rimLight(s, V(-2.2, 1.2, -.3), '#5ab8ff', 1.1);
+  return { s, cam, sky, moon, snow, cg, hr, mn, tick(t, ring = 0) { mo.tick(t); snow.tick(t); gar.forEach((b, i) => b.scale.setScalar(.8 + .4 * Math.max(0, Math.sin(t * 4 + i * 2.1)))); cg.rotation.z = Math.sin(t * 34) * .09 * ring; bells.forEach((b, i) => b.position.y = .4 + Math.abs(Math.sin(t * 40 + i * 1.5)) * .05 * ring); } };
 }
-const LOOK = { fog: '#7a3a44', fogSun: '#ffc0a0', fogD: .002, fogH: 0, sun: V(-.5, .75, .65), bloom: .22, bloomTh: 1.1, ex: 1.12, sat: 1.12, lift: '#100810', vig: .34, capY: .775 };
+const LOOK = { fog: '#1f5a66', fogSun: '#ffd0a0', fogD: .002, fogH: 0, sun: V(.5, .75, .65), bloom: .22, bloomTh: 1.1, ex: 1.12, sat: 1.14, lift: '#04080c', vig: .33, capY: .79 };
+function bowl(s, x, z) { const g = new THREE.Group(); g.position.set(x, TY, z); s.add(g); E.cyl(.27, .17, .13, 14, '#4a7ae0', 0, .065, 0, g); return g; }
 
 export const scenes = {
-  // 1. Do not blink! You are the tree now
-  nose() {
-    const w = room(), { s, cam } = w, h = tree(s, -.25, 0, .12), d = old(s, .47, .02, -.62); d.position.y = -.04;
-    return { scene: s, cam, draw(t, dur, line) { w.tick(t); h.tick(t); const a = line.talk(t), hit = .3, j = bang(t, hit, 22);
-      h.spread(t, 1.2, { hy: .1, tilt: j * .06, hx: .03 }); eyes(h, { smile: -.2, mouth: .42, brow: .9, tilt: .4, lookY: -.9, lookX: .2, open: 1.3 }, t + .9, { lid: .0, pupil: .6 });
-      h.nb.scale.setScalar(1 + .45 * Math.max(0, j) + .9 * Math.exp(-t * 7));
-      d.setPose({ ...pose.idle(t), lean: .1, hy: -.1, hz: .08, aL: .3, zL: .3, aR: 1.5, zR: .1 + Math.sin(t * 9) * .05, eR: .5 }); eyes(d, { smile: .7, mouth: mouth(a, .08), brow: -.25, tilt: -.5, lookX: -.7 }, t + 2, { lid: .22 });
-      shot(cam, t, [V(.08, 1.45, 4.15), V(.1, 1.3, 0)], [V(.09, 1.47, 4.5), V(.08, 1.24, 0)], t / dur, { hand: .012, roll: j * .04 });
-      return { ...LOOK, focus: cam.position.z - .25, blur: .14, capY: .79 }; } };
+  // 1. Give my jacket back!
+  grab() {
+    const w = kitchen(), { s, cam } = w, h = person(s, HERO, -.27, -.2, .15), m = mando(s, .2, TY, .62, .66, -.12), p = strip(), sh = E.shout(9, .42, '#ffe27a'); h.position.y = .2;
+    sh.position.set(-.27, 1.85, -.55); s.add(sh); p.position.set(-.27, 1.02, .72); p.scale.setScalar(.85); s.add(p);
+    return { scene: s, cam, draw(t, dur, line) { w.tick(t); const a = line.talk(t), j = bang(t, .02, 20);
+      sh.tick(t, .3 + a * .6); m.hop(t, .5, 11); const sw = Math.sin(t * 16); m.arm(0, 1.0 + sw * .4, 1.5).arm(1, 1.0 - sw * .4, 1.1); eyes(m, { smile: -.8, mouth: mouth(a, .45), brow: -.2, tilt: -.7, lookX: -.5, lookY: .5, open: 1.2 }, t + 1.2, { lid: .08, pupil: .8 });
+      h.setPose({ ...pose.idle(t), lean: .05, hx: .12, hy: .08, aR: 1.0, zR: .55, eR: 1.3, aL: .6, zL: .2, eL: .9 }); eyes(h, { ...mood.shock, mouth: .5, lookY: -1, lookX: .4 }, t + 2, { lid: .0, pupil: .55 });
+      p.rotation.z = -.6 + sw * .15; p.position.y = 1.02 + j * .06;
+      shot(cam, t, [V(.04, 1.75, 3.9), V(-.02, 1.38, 0)], [V(.06, 1.68, 3.55), V(0, 1.34, .1)], t / dur, { hand: .02, roll: j * .06 });
+      return { ...LOOK, focus: cam.position.z - .4, blur: .08 }; } };
   },
-  // 2. Grandpa, I am a human, actually!
-  human() {
-    const w = room(), { s, cam } = w, h = tree(s, -.05, 0, .1), sh = E.shout(9, .5, '#ffd23f'); sh.position.set(-.05, 1.55, -.45); s.add(sh);
-    return { scene: s, cam, draw(t, dur, line) { w.tick(t + 2); h.tick(t + 2); const a = line.talk(t), man = line.word('человек') || dur * .6, u = seg(t, man - .1, man + .1);
-      sh.tick(t, a * .7); h.spread(t, 1.2 + u * .9 + Math.sin(t * 14) * .08 * u, { hx: -.05, hz: Math.sin(t * 9) * .06, y: Math.abs(Math.sin(t * 9)) * .03 });
-      eyes(h, { smile: -.6, mouth: mouth(a, .15), brow: .5, tilt: .7, open: 1.15, lookY: .1 }, t + 1.4, { lid: .06, pupil: lerp(1, .7, u) });
-      shot(cam, t, [V(.12, 1.35, 3.9), V(0, 1.22, 0)], [V(-.02, 1.4, 3.35), V(0, 1.27, 0)], t / dur, { hand: .025 });
-      return { ...LOOK, focus: cam.position.z - .2, blur: .14, capY: .79 }; } };
+  // 2. Are you crazy?! It is freezing out there!
+  cold() {
+    const w = kitchen(), { s, cam } = w, m = mando(s, -.02, TY, .5, .92), fl = E.gust(70, V(1.1, 2.1, .1), V(-1.0, .9, .9), { spread: .7, size: .012, speed: .6 }), b = bowl(s, -.62, -.05); s.add(fl);
+    return { scene: s, cam, draw(t, dur, line) { w.tick(t + 2); fl.tick(t); const a = line.talk(t), cuss = line.word('оху') || .5, frost = line.word('там') || dur * .65, j = bang(t, cuss, 20);
+      m.hop(t, .12 + Math.max(0, j) * .6, 9); m.shiver(t, seg(t, frost - .2, frost + .1)); const k = seg(t, frost - .15, frost + .15); m.arm(0, lerp(.4, 1.5, k), lerp(1.9, -.5, k)).arm(1, lerp(.4, 1.5, k), lerp(1.9 + Math.sin(t * 13) * .4, -.5, k));
+      eyes(m, mixMood({ smile: -.7, mouth: mouth(a, .2), brow: -.3, tilt: -.8 }, { smile: -.6, mouth: mouth(a, .2), brow: .5, tilt: .8, tear: .7, lookX: .6, open: 1.15 }, k), t + .7, { lid: .04, pupil: lerp(.8, 1.3, k) });
+      shot(cam, t, [V(.1, 1.5, 3.15), V(0, 1.16, .4)], [V(-.04, 1.45, 2.75), V(0, 1.16, .45)], t / dur, { hand: .025, roll: j * .05 });
+      return { ...LOOK, tint: '#cfe4ff', focus: cam.position.z - .65, blur: .2 }; } };
   },
-  // 3. And a cat is already climbing up your leg
-  cat() {
-    const w = room(), { s, cam } = w, h = tree(s, -.05, -.05), c = cat(s, .12, .05, .5, .5);
-    return { scene: s, cam, draw(t, dur, line) { w.tick(t + 4); h.tick(t + 4); const a = line.talk(t), name = line.word('кот') || dur * .6, sw = line.word('бля') || dur * .8, up = seg(t, 0, dur * .9), j = bang(t, name, 20);
-      c.position.set(.14 - up * .06 + Math.sin(t * 13) * .02, .04 + up * .46, .53 - up * .1); c.rotation.z = Math.sin(t * 13) * .14; c.wag(t * 2); c.arms[0].rotation.set(-1.9 - Math.sin(t * 13) * .6, 0, -.3); c.arms[1].rotation.set(-1.9 + Math.sin(t * 13) * .6, 0, .3); c.setFace({ smile: .9, mouth: .25, brow: -.2, lookY: .6 }, t);
-      h.spread(t, 1.35 + j * .3 + Math.sin(t * 12) * .05, { hx: .2, hy: .06, tilt: j * .08, y: Math.abs(j) * .08 });
-      eyes(h, mixMood({ smile: -.3, mouth: .3, brow: .6, lookY: -1, open: 1.2 }, { ...mood.shock, mouth: mouth(a, .35), lookY: -1 }, seg(t, name - .15, name + .05)), t + .8, { lid: .02, pupil: t > sw ? .45 : .7 });
-      shot(cam, t, [V(.15, 1.55, 3.9), V(0, 1.02, 0)], [V(-.05, 1.6, 3.55), V(0, 1.05, 0)], t / dur, { hand: .02, roll: j * .05 });
-      return { ...LOOK, focus: cam.position.z - .4, blur: .12, capY: .13 }; } };
+  // 3. The mandarin yells and covers its bum
+  gape() {
+    const w = kitchen({ tz: .3 }), { s, cam } = w, h = person(s, HERO, -.4, -.45, .35), m = mando(s, .16, TY, .55, .6, -.1), b = bowl(s, -.52, .3);
+    const oth = [[-.14, .12, .02], [.13, .12, .03], [0, .2, -.06]].map(([x, y, z], i) => { const q = mando(b, x, y - .06, z, .3, .12 * (1 - i), 111 + i); return q; });
+    return { scene: s, cam, draw(t, dur, line) { w.tick(t + 4); const a = line.talk(t), bum = line.word('прикр') || dur * .5, k = seg(t, bum - .1, bum + .25);
+      m.hop(t, .3 * (1 - k), 9); m.rotation.y = -.1 + Math.sin(k * Math.PI) * 1.0; m.arm(0, lerp(1.2, -.8, k), lerp(1.6, .15, k)).arm(1, lerp(1.2, -.8, k), lerp(1.6, .15, k)); eyes(m, { smile: -.6 + k * .4, mouth: .65 * (1 - k) + .1, brow: .3, tilt: .5, blush: k, lookX: .2, open: 1.1 }, t + 1, { lid: .06 + k * .1, pupil: 1 });
+      h.setPose({ ...pose.idle(t), lean: .14, hx: .12, hy: .3, aL: .4, aR: .4, zL: .35, zR: .35, eL: 1.1, eR: 1.1 }); eyes(h, { ...mood.shock, mouth: .35 + .2 * k, lookY: -.9, lookX: .8 }, t + 2.3, { lid: .02, pupil: .65 });
+      oth.forEach((q, i) => { const up = seg(t, bum + i * .12, bum + .25 + i * .12); q.position.y = .06 + (i === 2 ? .08 : 0) + up * .05; eyes(q, { ...mood.shock, mouth: .5 * up, lookX: .8 }, t + i, { lid: lerp(.95, .02, up), pupil: .7 }); q.arm(0, 0, .3 + up * 1.8).arm(1, 0, .3 + up * 1.8); });
+      shot(cam, t, [V(.12, 1.8, 4.1), V(-.05, 1.2, .1)], [V(0, 1.68, 3.65), V(-.03, 1.17, .2)], t / dur, { hand: .015 });
+      return { ...LOOK, focus: cam.position.z - .45, blur: .1 }; } };
   },
-  // 4. Three days unshaven? Prickly, you will do!
-  beard() {
-    const w = room(), { s, cam } = w, h = tree(s, -.3, 0, .25), d = old(s, .5, .15, -.7); d.position.y = -.03; const c = cat(s, -.62, .5, .3, .3);
-    return { scene: s, cam, draw(t, dur, line) { w.tick(t + 6); h.tick(t + 6); const a = line.talk(t), pr = line.word('колюч') || dur * .5, ok = line.word('год') || dur * .75, ouch = bang(t, pr, 22);
-      c.position.y = .5 + Math.sin(t * 7) * .02; c.wag(t); c.setFace({ smile: .7, lookX: .8 }, t);
-      d.setPose({ ...pose.idle(t), lean: .06, hy: -.05, hz: -.06, aR: t < pr ? 1.45 : 1.45 - seg(t, pr, pr + .2) * .5, zR: .05, eR: t < pr ? .45 + Math.sin(t * 11) * .12 : .6 + Math.sin(t * 30) * .2 * Math.exp(-(t - pr) * 3), aL: t > ok ? 1.2 : .2, zL: .4, eL: t > ok ? 1.9 : .3 });
-      eyes(d, { smile: t > ok ? 1 : -.1, mouth: mouth(a, .06), brow: t > pr ? .9 : .3, tilt: -.3, lookX: -.7, squint: t > ok ? 1 : 0 }, t + 2.4, { lid: t > ok ? .25 : .1, pupil: 1 });
-      h.spread(t, 1.15, { hz: ouch * .1, hy: .12, hx: .05 }); eyes(h, { smile: -.4, mouth: .12, brow: .4, tilt: .8, lookX: .9, lookY: -.4 }, t + 1, { lid: .34, pupil: .9 });
-      shot(cam, t, [V(.12, 1.42, 4.45), V(.08, 1.22, 0)], [V(.04, 1.4, 4.1), V(.08, 1.22, 0)], t / dur, { hand: .012 });
-      return { ...LOOK, focus: cam.position.z - .3, blur: .12, capY: .79 }; } };
+  // 4. And without him the New Year will not come
+  clock() {
+    const w = kitchen({ clockX: -.12, clockY: 2.22, tz: .45 }), { s, cam } = w, h = person(s, HERO, .42, -.35, -.35), m = mando(s, -.32, TY, .55, .52, .25);
+    return { scene: s, cam, draw(t, dur, line) { const a = line.talk(t), ny = line.word('новый') || dur * .3, sw = line.word('пизд') || dur * .8, j = bang(t, sw, 20), stuck = bang(t, .35, 30);
+      w.tick(t + 6); w.mn.rotation.z = .11 - Math.max(0, stuck) * .12 + (t > .35 ? Math.sin(t * 26) * .012 : 0); w.cg.rotation.z = stuck * .12; w.cg.scale.setScalar(1 + .12 * seg(t, ny - .2, ny + .3));
+      m.hop(t, .08, 5); m.arm(0, 1.25, -.75).arm(1, 1.1, -.75); eyes(m, { smile: -.45, mouth: .06, brow: -.2, tilt: -.5, lookX: .8, lookY: .3 }, t + 3, { lid: .45, pupil: 1 });
+      const up = 1 - seg(t, sw - .2, sw + .1); h.setPose({ ...pose.idle(t), hx: -.22 * up, hy: .28 * up - .1, aL: .2 + (1 - up) * 1.9, zL: .3 + (1 - up) * .5, eL: .3 + (1 - up) * 2.1, aR: .2 + (1 - up) * 1.9, zR: .3 + (1 - up) * .5, eR: .3 + (1 - up) * 2.1 });
+      eyes(h, mixMood({ smile: -.3, mouth: .4, brow: .7, lookY: .8 * up, lookX: -.5, open: 1.25 }, { ...mood.scared, mouth: .6 }, 1 - up), t + 1, { lid: .03, pupil: .6 });
+      shot(cam, t, [V(.1, 1.55, 4.55), V(0, 1.55, -.4)], [V(0, 1.55, 3.9), V(-.03, 1.55, -.4)], t / dur, { hand: .012, roll: j * .05 });
+      return { ...LOOK, focus: cam.position.z + .3, blur: .06, capY: .13 }; } };
   },
-  // 5. PearMind, message mum: help!
+  // 5. PearMind, set a timer, let him get dressed!
   call() {
-    const w = room(), { s, cam } = w, h = tree(s, -.22, -.1, .3), stool = new THREE.Group(); E.cyl(.2, .2, .05, 14, '#8a4f30', .45, .66, .4, stool); E.cyl(.035, .05, .66, 7, '#6a3a26', .45, .33, .4, stool); s.add(stool);
-    const p = pear(s, .45, .69, .4, .46, -.45), sh = E.shout(9, .5, '#ffd23f'); sh.position.set(-.24, 1.55, -.45); s.add(sh);
-    return { scene: s, cam, draw(t, dur, line) { w.tick(t + 8); h.tick(t + 8); const a = line.talk(t);
-      sh.tick(t, a * .7); h.spread(t, 1.5 + Math.sin(t * 12) * .25, { hy: .34, hx: .1, tilt: Math.sin(t * 7) * .04 }); eyes(h, { smile: -.8, mouth: mouth(a, .15), brow: .6, tilt: .9, tear: .5, lookX: .9, lookY: -.6, open: 1.1 }, t + 2, { lid: .06, pupil: 1.2 });
-      p.hop(t, .12, 4); eyes(p, { smile: .3, mouth: .08, brow: .6, lookX: -.8, lookY: .7 }, t + 1, { lid: .05 });
-      shot(cam, t, [V(.12, 1.5, 4.15), V(0, 1.18, 0)], [V(0, 1.45, 3.75), V(.02, 1.18, 0)], t / dur, { hand: .025 });
-      return { ...LOOK, focus: cam.position.z - .3, blur: .1, capY: .79 }; } };
+    const w = kitchen({ tz: .4 }), { s, cam } = w, h = person(s, HERO, -.25, -.2, .25), p = pear(s, .42, TY, .55, .5, -.45), sh = E.shout(9, .5, '#ffd23f'); sh.position.set(-.25, 1.55, -.5); s.add(sh);
+    return { scene: s, cam, draw(t, dur, line) { w.tick(t + 8); const a = line.talk(t);
+      sh.tick(t, a * .75); h.setPose({ ...pose.idle(t), lean: .14, hy: .38, hx: .16, aL: 1.5 + Math.sin(t * 13) * .3, zL: .7, eL: 1.0, aR: 1.5 - Math.sin(t * 13) * .3, zR: .7, eR: 1.0 }); eyes(h, { smile: -.6, mouth: mouth(a, .15), brow: .5, tilt: .7, lookX: .9, lookY: -.6, open: 1.15 }, t + 2, { lid: .05, pupil: .9 });
+      p.hop(t, .12, 4); eyes(p, { smile: .4, mouth: .08, brow: .7, lookX: -.8, lookY: .7 }, t + 1, { lid: .05 });
+      shot(cam, t, [V(.15, 1.62, 4.15), V(0, 1.24, 0)], [V(.02, 1.55, 3.75), V(.03, 1.22, 0)], t / dur, { hand: .028 });
+      return { ...LOOK, focus: cam.position.z - .3, blur: .1 }; } };
   },
-  // 6. Sent! Mum asks: where is the star?!
+  // 6. Three minutes! Move it, fruit!
   promo() {
-    const w = room(), { s, cam } = w, h = tree(s, -.42, -.45, .3), stool = new THREE.Group(); E.cyl(.22, .22, .05, 14, '#8a4f30', .2, .44, .55, stool); E.cyl(.04, .055, .44, 7, '#6a3a26', .2, .22, .55, stool); s.add(stool);
-    const p = pear(s, .2, .47, .55, .6, -.15), lk = new THREE.PointLight('#5dffa8', 1.8, 2.5, 1.4); lk.position.set(.2, 1.1, 1.3); s.add(lk);
-    const bubble = (text, bg, ink, x, y, ww) => { const g = new THREE.Group(); const q = E.sign(text, { w: ww, h: .2, bg, ink, size: .6 }); q.material.emissive = C('#ffffff'); q.material.emissiveMap = q.material.map; q.material.emissiveIntensity = .3; g.add(q); g.position.set(x, y, .15); s.add(g); return g; };
-    const out = bubble('Мам, спасай!', '#d8ffd0', '#14361c', .22, 1.72, .7), inc = bubble('А где ЗВЕЗДА?!', '#ffffff', '#3a1830', .25, 1.45, .78);
-    return { scene: s, cam, draw(t, dur, line) { w.tick(t + 10); h.tick(t + 10); const a = line.talk(t), mum = line.word('мама') || dur * .35, star = line.word('где') || dur * .65, u = seg(t, mum - .1, mum + .2), v = seg(t, star, star + .2);
-      p.hop(t, .08 + .22 * a, 6); p.rotation.y = -.15 + Math.sin(t * 3) * .08; eyes(p, { smile: .9, mouth: mouth(a), brow: .2 + v * .7, blush: .6, lookX: -.2 + v * .4 }, t + 1.3, { lid: .08, pupil: lerp(1, 1.25, v) });
-      out.scale.setScalar(Math.max(.01, back(seg(t, .1, .35)))); inc.visible = u > .01; inc.scale.setScalar(Math.max(.01, back(u)) * (1 + .08 * Math.max(0, bang(t, star, 18))));
-      h.spread(t, 1.15, { hy: .22, hx: .06, lean: .03 }); eyes(h, mixMood({ smile: .3, mouth: .1, brow: .5, lookX: .8, lookY: -.4 }, { ...mood.shock, mouth: .6, lookX: .9 }, v), t + 2.6, { lid: .05, pupil: lerp(1.1, .6, v) });
-      shot(cam, t, [V(.1, 1.45, 4.4), V(0, 1.14, 0)], [V(0, 1.4, 3.95), V(.02, 1.14, .1)], t / dur, { hand: .01 });
-      return { ...LOOK, ex: .99, vig: .44, focus: cam.position.z - .45, blur: .07, ad: seg(t, .08, .4), capY: .775 }; } };
+    const w = kitchen({ tz: .4 }), { s, cam } = w, p = pear(s, .24, TY, .45, .68, -.28), m = mando(s, -.36, TY, .62, .46, .4);
+    const lk = new THREE.PointLight('#5dffa8', 1.7, 2.5, 1.4); lk.position.set(.3, 1.6, 1.3); s.add(lk);
+    const signs = ['3:00', '2:59', '2:58'].map(tx => { const q = E.sign(tx, { w: .62, h: .3, bg: '#0c241a', ink: '#6dff9a', size: .8 }); q.material.emissive = C('#ffffff'); q.material.emissiveMap = q.material.map; q.material.emissiveIntensity = .7; q.position.set(.14, 1.74, .3); s.add(q); return q; });
+    return { scene: s, cam, draw(t, dur, line) { w.tick(t + 10); const a = line.talk(t), go = line.word('бегом') || dur * .5, k = seg(t, go - .1, go + .15), j = bang(t, go, 18);
+      p.hop(t, .1 + .25 * a + Math.max(0, j) * .5, 6); eyes(p, { smile: .8 - k * .2, mouth: mouth(a), brow: .3, tilt: -.5 * k, lookX: -.7 * k, lookY: -.3 * k }, t + 1.3, { lid: .08 + .1 * k });
+      const n = Math.min(2, Math.floor(Math.max(0, t - .7))); signs.forEach((q, i) => { q.visible = i === n; q.scale.setScalar(Math.max(.01, back(seg(t, .08, .35))) * (1 + .06 * Math.max(0, bang(t, .7 + n, 20)))); });
+      m.hop(t, t > go ? .7 : .05, 12); m.arm(0, .2 + k, .6 + k * 1.4).arm(1, .2 + k, .6 + k * 1.4); eyes(m, mixMood({ smile: .1, mouth: .08, brow: .3, lookX: .9, lookY: .4 }, { ...mood.shock, mouth: .6, lookX: .9 }, k), t + 2.6, { lid: .06, pupil: lerp(1.1, .65, k) });
+      shot(cam, t, [V(.08, 1.6, 3.9), V(0, 1.27, .2)], [V(0, 1.55, 3.5), V(.02, 1.27, .25)], t / dur, { hand: .012 });
+      return { ...LOOK, ex: 1.02, focus: cam.position.z - .45, blur: .07, ad: seg(t, .08, .4) }; } };
   },
-  // 7. The kitty jumps straight onto the top of your head
-  star() {
-    const w = room(), { s, cam } = w, h = tree(s, -.06, 0, .08), c = cat(s, .7, .3, .4, .44);
-    const st = [...Array(10)].map(() => { const q = E.ico(.028, 0, E.glow('#ffe27a', 2.4), 0, 0, 0, s); q.castShadow = false; return q; });
-    return { scene: s, cam, draw(t, dur, line) { w.tick(t + 12); h.tick(t + 12); const a = line.talk(t), go = (line.word('прыг') || dur * .4) - .1, k = clamp((t - go) / .5), land = go + .5, j = bang(t, land, 20), top = 1.67 - Math.max(0, j) * .06;
-      c.position.set(lerp(.62, -.06, ease(k)), lerp(.02, top, k) + Math.sin(Math.PI * k) * .55, lerp(.55, .02, k)); c.rotation.z = Math.sin(Math.PI * k) * .7; c.scale.set(.44 * (1 + Math.max(0, j) * .2), .44 * (1 - Math.max(0, j) * .25), .44); c.wag(t * 1.5);
-      c.arms[0].rotation.set(0, 0, -(k > 0 && k < 1 ? 1.8 : .1 + seg(t, land + .2, land + .4) * 2.2)); c.arms[1].rotation.set(0, 0, k > 0 && k < 1 ? 1.8 : .1 + seg(t, land + .2, land + .4) * 2.2); c.setFace({ smile: 1, mouth: t > land ? .35 : .1, brow: .5, squint: t > land + .2 ? 1 : 0 }, t);
-      h.spread(t, 1.2, { hz: j * .09, y: -Math.max(0, j) * .06 }); eyes(h, t < land ? { smile: -.2, mouth: .5, brow: .9, lookX: .9 * (1 - k), lookY: k, open: 1.3 } : { smile: -.3, mouth: .1, brow: .5, tilt: .8, lookY: 1 }, t + 1.5, { lid: t < land ? .02 : .18, pupil: .85 });
-      st.forEach((q, i) => { const u = (t - land - .15) * 1.3 - i * .05, an = i / 10 * 6.283; q.visible = u > 0 && u < 1; q.position.set(-.06 + Math.cos(an) * (.2 + u * .45), 2.0 + Math.sin(an) * (.15 + u * .3), .1); q.scale.setScalar(Math.max(.01, Math.sin(Math.PI * clamp(u)))); });
-      shot(cam, t, [V(.12, 1.65, 4.5), V(0, 1.35, 0)], [V(-.02, 1.7, 3.95), V(-.02, 1.48, 0)], t / dur, { hand: .014, roll: j * .04 });
-      return { ...LOOK, focus: cam.position.z - .25, blur: .1, capY: .13 }; } };
+  // 7. The peel will not stick back on. He is shaking
+  peel() {
+    const w = kitchen(), { s, cam } = w, m = mando(s, .16, TY, .55, .72), h = person(s, HERO, -.34, -.3, .3), bits = [-1, 1, 0].map(() => { const q = strip(); q.scale.setScalar(.8); s.add(q); return q; }); h.position.y = .2;
+    return { scene: s, cam, draw(t, dur, line) { w.tick(t + 12); const a = line.talk(t), sh = line.word('тряс') || dur * .55, cuss = line.word('сука') || dur * .8;
+      m.hop(t, .03, 4); m.shiver(t, .35 + .65 * seg(t, sh - .1, sh + .2)); m.arm(0, .9, .2 + Math.sin(t * 9) * .2 * (t < sh)).arm(1, .9, .2 - Math.sin(t * 9) * .2 * (t < sh));
+      eyes(m, { smile: -.8, mouth: .12 + Math.abs(Math.sin(t * 31)) * .14 * seg(t, sh - .1, sh), brow: .5, tilt: .9, tear: seg(t, sh, sh + .3), lookY: t < sh ? -.6 : .4 }, t + 1.5, { lid: .1, pupil: 1.3 });
+      bits.forEach((q, i) => { const at = .15 + i * .35, k = clamp((t - at) / .3), fall = clamp((t - at - .6) / .35), x = [-.13, .46, .18][i], y = [TY + .28, TY + .34, TY + .66][i];
+        q.visible = t > at; q.position.set(lerp(.16 + (x - .16) * 2.6, x, ease(k)), lerp(y + .25, y, ease(k)) - fall * fall * (y - TY - .05), .84 + fall * .12); q.rotation.set(-fall * 1.35, 0, [1.9, -.7, .5][i] + fall * (i - 1) * .8); });
+      h.setPose({ ...pose.idle(t), lean: .22, hx: .1, hy: .3 }); eyes(h, { ...mood.sad, mouth: .12, lookX: .8, lookY: -.6 }, t + 2.3, { lid: .2 });
+      shot(cam, t, [V(.1, 1.72, 3.8), V(-.03, 1.28, .2)], [V(0, 1.66, 3.4), V(-.02, 1.27, .25)], t / dur, { hand: .016 });
+      return { ...LOOK, tint: '#d8e8ff', focus: cam.position.z - .65, blur: .2, capY: .13 }; } };
   },
-  // 8. Midnight: they put presents at your feet
-  gifts() {
-    const w = room(), { s, cam } = w, h = tree(s, -.05, -.1), c = cat(s, -.05, 1.66, -.08, .42), d = old(s, .78, .05, -.75), gr = old(s, -.8, .05, .75, GRAN);
-    const G = [['#ff5d73', '#ffd23f', -.42, .5, .3, .24], ['#4fb8ff', '#fff1dc', .42, .55, .26, .3], ['#ffd23f', '#c05ab0', 0, .74, .32, .2], ['#8a6af0', '#7dffea', -.2, .98, .2, .17], ['#5ad08a', '#ff6a8a', .27, .98, .2, .2]].map(([col, rib, x, z, ww, hh]) => { const q = gift(col, rib, ww, hh); q.position.set(x, 0, z); s.add(q); return q; });
-    const fw = [firework(s, .72, 2.2, -1.74, '#ffd23f', 0, 3), firework(s, 1.08, 1.9, -1.74, '#ff6fa8', .45, 4)];
-    const warm = new THREE.PointLight('#ffd27a', 1.6, 2.5, 1.4); warm.position.set(0, .8, 1.4); s.add(warm);
-    return { scene: s, cam, draw(t, dur, line) { w.tick(t + 14); h.tick(t + 14); fw.forEach(f => f.tick(t + .3)); const a = line.talk(t), put = line.word('под') || dur * .4;
-      G.forEach((q, i) => { const k = clamp((t - .25 - i * .34) / .32); q.visible = k > 0; q.position.y = (1 - k * k) * 1.0; q.scale.set(1, 1 - .25 * Math.max(0, bang(t, .57 + i * .34, 20)), 1); });
-      for (const [p, k] of [[d, 1], [gr, -1]]) { const b = .5 + .5 * Math.sin(t * 5 + k); p.setPose({ ...pose.idle(t, k), lean: .18 + b * .12, aL: .7 + b * .4, aR: .7 + b * .4, zL: .2, zR: .2, eL: .4, eR: .4, hx: -.08 }); eyes(p, { smile: .9, mouth: .2 + .2 * b, brow: .4, lookY: -.6 }, t + k + 3, { lid: .2 }); }
-      h.spread(t, 1.2); eyes(h, { smile: t > put ? .5 : .1, mouth: .12, brow: .8, lookY: -1, open: 1.25 }, t + 1, { lid: .1, pupil: 1.25 });
-      c.wag(t); c.setFace({ smile: .9, lookY: -.8 }, t + 1); c.arms[0].rotation.set(0, 0, -.15); c.arms[1].rotation.set(0, 0, .15);
-      shot(cam, t, [V(.15, 2.1, 5.3), V(0, 1.12, 0)], [V(-.05, 1.9, 4.75), V(0, 1.1, 0)], t / dur, { hand: .012 });
-      return { ...LOOK, focus: cam.position.z - .3, blur: .06, capY: .13 }; } };
+  // 8. You give him your sock. Almost clean
+  sock() {
+    const w = kitchen({ tz: .4 }), { s, cam } = w, h = person(s, HERO, -.45, -.15, .5), m = mando(s, .22, TY, .55, .72, -.15);
+    const so = new THREE.Group(); s.add(so); ['#e8403c', '#f4f0e8', '#e8403c', '#f4f0e8'].forEach((c, i) => E.cyl(.085, .085, .075, 12, c, 0, -i * .075, 0, so)); E.ico(.1, 1, '#3fae6a', .06, -.32, 0, so).scale.set(1.4, .85, .95); so.traverse(o => { o.castShadow = false; });
+    const stink = [0, 1, 2].map(() => { const q = E.ico(.035, 1, E.glow('#b8ff5a', 1.1), 0, 0, 0, s); q.castShadow = false; return q; }), hearts = [0, 1, 2].map(() => { const q = E.heart('#ff5f8a', .55); s.add(q); return q; });
+    return { scene: s, cam, draw(t, dur, line) { w.tick(t + 14); const a = line.talk(t), giv = line.word('носок') || dur * .45, clean = line.word('почти') || dur * .7, k = clamp((t - giv) / .45), on = t > giv + .45, j = bang(t, giv + .45, 18);
+      h.setPose({ ...pose.idle(t), lean: .12, hx: .05, hy: .12, aL: lerp(1.3, .3, seg(t, giv, giv + .4)), zL: .35, eL: .6, aR: .2, zR: .2 }); eyes(h, t < clean ? { smile: .5, mouth: .1, brow: .3, lookX: .8, lookY: -.4 } : { smile: .2, mouth: .12, brow: .7, tilt: .6, lookX: -.4, blush: 1 }, t + 1, { lid: .15 });
+      so.visible = !on; const from = V(-.1, 1.12, .7), to = V(.22, 1.05, .8); so.position.copy(from).lerp(to, ease(k)); so.position.y += Math.sin(Math.PI * k) * .28; so.rotation.z = Math.sin(t * 5) * .15 + k * 1.6;
+      m.wear(on ? 'sock' : null); m.hop(t, on ? .25 : .05, 6); m.shiver(t, on ? 0 : .7); m.scale.setScalar(.72 * (1 + Math.max(0, j) * .15)); m.arm(0, .1, on ? .9 : 1.4).arm(1, .1, on ? .9 : 1.4);
+      eyes(m, on ? { smile: 1, mouth: .1, brow: .4, squint: 1, blush: 1 } : { smile: -.4, mouth: .2, brow: .6, tilt: .6, lookX: -.8, lookY: .4 }, t + 2, { lid: on ? .35 : .08, pupil: 1.2 });
+      stink.forEach((q, i) => { const u = (t * .8 + i / 3) % 1; q.visible = t > clean; q.position.set(.02 + i * .18 + Math.sin(t * 5 + i * 2) * .04, 1.45 + u * .45, .6); q.scale.setScalar(Math.max(.01, Math.sin(Math.PI * u))); });
+      hearts.forEach((q, i) => { const u = clamp((t - giv - .6 - i * .25) / 1.0); q.visible = u > 0 && u < 1; q.position.set(.5 + i * .08 - u * .1, 1.25 + u * .55, .6); q.scale.setScalar(.6 * Math.sin(Math.PI * u)); });
+      shot(cam, t, [V(.1, 1.7, 4.0), V(-.02, 1.22, .2)], [V(.06, 1.58, 3.45), V(.04, 1.2, .3)], t / dur, { hand: .012 });
+      return { ...LOOK, focus: cam.position.z - .5, blur: .1 }; } };
   },
-  // 9. And everyone hugs you, for the first time all year
-  hug() {
-    const w = room(), { s, cam } = w, h = tree(s, 0, -.05), c = cat(s, 0, 1.66, -.03, .42), d = old(s, .9, .15, -1.1), gr = old(s, -.9, .15, 1.1, GRAN);
-    const hearts = [0, 1, 2, 3, 4].map(() => { const q = E.heart('#ff5f8a', .55); s.add(q); return q; });
-    const warm = new THREE.PointLight('#ffb870', 2.0, 3, 1.4); warm.position.set(.2, 1.6, 1.4); s.add(warm);
-    const mo = E.motes(50, [1.8, 1.6, .6], { col: '#ffe27a', k: 2.4, size: .013, rise: .18 }); mo.position.set(0, .4, .5); s.add(mo);
-    return { scene: s, cam, draw(t, dur, line) { w.tick(t + 16); h.tick(t + 16); mo.tick(t); const a = line.talk(t), hug = line.word('обним') || dur * .3, u = seg(t, hug - .5, hug + .2), first = line.word('впервые') || dur * .55;
-      gr.position.set(lerp(-.9, -.66, u), -.2 * u, .15); d.position.set(lerp(.9, .68, u), -.24 * u, .15);
-      gr.setPose({ ...pose.idle(t), lean: .1 * u, tilt: .06 * u, aL: 1.4 * u, zL: .15, eL: .5, aR: 1.3 * u, zR: .15, eR: .8, hz: .1 * u }); d.setPose({ ...pose.idle(t, 2), lean: .1 * u, tilt: -.06 * u, aR: 1.4 * u, zR: .15, eR: .5, aL: 1.3 * u, zL: .15, eL: .8, hz: -.1 * u });
-      eyes(gr, { smile: 1, mouth: .1, brow: .3, squint: u > .8 ? 1 : 0, blush: 1 }, t + 3, { lid: .25 }); eyes(d, { smile: 1, mouth: .1, brow: .3, squint: u > .8 ? 1 : 0, blush: .8 }, t + 1, { lid: .25 });
-      h.spread(t, 1.15 - u * .25, { hz: Math.sin(t * 2.5) * .08 }); eyes(h, { smile: .9, mouth: .08, brow: .5, tilt: .7, tear: seg(t, first, first + .4), blush: .9, lookY: -.1 }, t + 2, { lid: .2, pupil: 1.3 });
-      c.wag(t * .7); c.setFace({ smile: .9, mouth: .05, squint: 1 }, t); c.arms[0].rotation.set(0, 0, -.15); c.arms[1].rotation.set(0, 0, .15);
-      hearts.forEach((q, i) => { const k = clamp((t - first - i * .2) / 1.1); q.visible = k > 0 && k < 1; q.position.set((i - 2) * .26, 1.75 + k * .5 + (i % 2) * .1, .25); q.scale.setScalar(.6 * Math.sin(Math.PI * k)); });
-      shot(cam, t, [V(.15, 1.65, 5.2), V(0, 1.2, 0)], [V(-.05, 1.55, 4.55), V(0, 1.25, 0)], t / dur, { hand: .008 });
-      return { ...LOOK, bloom: .27, focus: cam.position.z - .25, blur: .08, capY: .13 }; } };
+  // 9. And the clock goes: bong! Twelve!
+  bong() {
+    const w = kitchen({ clockX: -.14, clockY: 2.22 }), { s, cam } = w, h = person(s, HERO, -.45, -.35, .3), m = mando(s, .28, TY, .5, .56, -.2); m.wear('sock');
+    const fw = [firework(s, .75, 2.2, -1.68, '#ffd23f', 1.1, 3), firework(s, .95, 1.85, -1.68, '#ff6fa8', 1.35, 4), firework(s, .55, 2.6, -1.0, '#7dffea', 1.5, 5)];
+    const conf = E.leaves(70, [2.4, 2.4, 1.0], ['#ff5d73', '#ffd23f', '#4fd8ff', '#c07bff'], 17); conf.position.set(0, .4, .4); s.add(conf);
+    return { scene: s, cam, draw(t, dur, line) { const a = line.talk(t), b = line.word('бом') || dur * .5, k = seg(t, b - .08, b + .08), j = bang(t, b, 20), ring = t > b ? Math.exp(-(t - b) * 1.2) : 0;
+      w.tick(t + 16, ring); w.hr.rotation.z = lerp(.08, 0, k); w.mn.rotation.z = lerp(.11, 0, k); w.cg.scale.setScalar(1.08 + .2 * Math.max(0, j)); fw.forEach(f => f.tick(t)); conf.visible = t > b; conf.tick(t * 1.6);
+      h.setPose(t < b ? { ...pose.idle(t), hx: -.2, hy: .2 } : { ...pose.dance(t, 0), hx: -.05 }); eyes(h, t < b ? { smile: .1, mouth: .1, brow: .6, lookY: .9, open: 1.2 } : { ...mood.joy, mouth: mouth(a, .5) }, t + 1, { lid: .05 });
+      m.hop(t, t > b ? 1 : .1, 10); m.arm(0, 0, t > b ? 2.4 : .7).arm(1, 0, t > b ? 2.4 : .7); eyes(m, t < b ? { smile: .2, mouth: .1, brow: .5, lookY: 1, lookX: -.6 } : mood.joy, t + 2, { lid: .05 });
+      shot(cam, t, [V(.1, 1.65, 4.6), V(0, 1.55, -.3)], [V(0, 1.6, 4.1), V(-.02, 1.55, -.3)], t / dur, { hand: .012, roll: j * .08 });
+      return { ...LOOK, bloom: .28, focus: cam.position.z + .2, blur: .06 }; } };
   },
-  // 10. Good tree. You stand till March. Till MARCH?!
-  march() {
-    const w = room(), { s, cam } = w, h = tree(s, -.3, 0, .2), c = cat(s, -.3, 1.66, .0, .4), d = old(s, .47, .1, -.65); d.position.y = -.03;
-    const tag = E.sign('МАРТ', { w: .5, h: .24, bg: '#ffffff', ink: '#2a7a3a', size: .7 }); tag.material.emissive = C('#ffffff'); tag.material.emissiveMap = tag.material.map; tag.material.emissiveIntensity = .25; tag.position.set(.34, 2.05, -.3); s.add(tag);
-    const petals = E.leaves(60, [1.8, 2.2, .8], ['#ffb0c8', '#fff1dc', '#9ae07a'], 12); petals.position.set(0, .3, .5); s.add(petals);
-    const extra = bauble('#ffd23f', .05); s.add(extra);
-    const green = [0, 1, 2, 3].map(i => { const q = E.ico(.17, 1, E.glow(['#6ac85a', '#8ade6a'][i % 2], .95), .9 - .36 + i * .24, 1.45 + (i % 2) * .05, -1.785, s); q.scale.z = .08; q.castShadow = false; return q; });
-    return { scene: s, cam, draw(t, dur, line) { w.tick(t + 18); h.tick(t + 18); petals.tick(t * 1.5); const a = line.talk(t), till = line.word('стоишь') || .8, yell = line(1), sw = line.word('пизд') || dur * .8, u = seg(t, till, till + .5), j = bang(t, yell, 20), me = t >= yell - .05;
-      w.skyM.color.set('#2a3a8a').lerp(C('#8ad8ff'), u); w.moon.visible = u < .5; w.snow.visible = u < .5; green.forEach((q, i) => { q.visible = u > .2 + i * .1; }); w.hills.forEach(q => { q.visible = u < .5; });
-      tag.visible = u > .05; tag.scale.setScalar(Math.max(.01, back(u))); tag.rotation.z = Math.sin(t * 5) * .08; petals.visible = u > .1;
-      d.setPose({ ...pose.idle(t), lean: .06, hy: -.08, aR: me ? .5 : 1.2, zR: .2, eR: me ? .8 : 1.0 + Math.sin(t * 9) * .2 * (t < yell), aL: .2, zL: .3 });
-      eyes(d, { smile: me ? .5 : .95, mouth: me ? .05 : mouth(a, .05), brow: me ? .8 : .1, tilt: -.3, lookX: -.7 }, t + 1.2, { lid: me ? .42 : .2 });
-      h.spread(t, me ? 1.6 + Math.sin(t * 16) * .2 * Math.exp(-(t - yell)) : 1.15, { hz: j * .08, y: Math.abs(j) * .05 });
-      eyes(h, me ? { smile: -.8, mouth: mouth(a, .25), brow: .7, tilt: t > sw ? -.6 : .8, open: 1.35, lookX: .5 } : { smile: .3, mouth: .08, brow: .4, tilt: .5, lookX: .8 }, t + 2, { lid: me ? .02 : .2, pupil: me ? .6 : 1.1 });
-      s.updateMatrixWorld(true); extra.visible = t < yell; extra.position.copy(world(d.fR, 0, -d.fR.userData.L - .12, .05));
-      c.wag(t); c.position.y = 1.66 + Math.max(0, j) * .1; c.setFace({ smile: .6, mouth: .05, brow: me ? .9 : .1, lookY: -.4 }, t + 2); c.arms[0].rotation.set(0, 0, -.15); c.arms[1].rotation.set(0, 0, .15);
-      shot(cam, t, [V(.14, 1.65, 4.8), V(.08, 1.38, 0)], [V(-.02, 1.62, 4.45), V(.05, 1.38, 0)], t / dur, { hand: .014, roll: j * .05 });
-      return { ...LOOK, focus: cam.position.z - .3, blur: .08, capY: .79 }; } };
+  // 10. Happy New Year! Now I am peeling YOU
+  you() {
+    const w = kitchen({ tz: .4 }), { s, cam } = w, h = person(s, HERO, -.14, -.2, .08), u = person(s, BARE, -.14, -.2, .08), m = mando(s, .28, TY, .6, .62, -.22);
+    const jg = new THREE.Group(); s.add(jg); E.box(.46, .46, .1, '#2f6fe0', 0, 0, 0, jg); for (const k of [-1, 1]) E.box(.14, .4, .09, '#2f6fe0', k * .3, .02, 0, jg).rotation.z = k * .6; E.box(.025, .46, .02, '#ffd23f', 0, 0, .06, jg); jg.traverse(o => { o.castShadow = false; });
+    const gang = [[-.62, .55, 121], [.7, .2, 122], [-.45, .85, 123]].map(([x, z, sd]) => mando(s, x, TY, z, .34, -x * .5, sd));
+    return { scene: s, cam, draw(t, dur, line) { w.tick(t + 18, .15); const a = line.talk(t), now = line.word('теперь') || dur * .6, pull = seg(t, now + .3, now + .7), j = bang(t, now + .35, 18);
+      const hands = { aL: .5, zL: 1.4, eL: .4, aR: .5, zR: 1.4, eR: .4 }; h.setPose({ ...pose.idle(t), ...(t > now ? hands : {}), hy: .25, hx: .1 }); u.setPose({ ...pose.idle(t), aL: 1.0, zL: -.15, eL: 1.8, aR: 1.0, zR: -.15, eR: 1.8, hy: .2, hx: .15, tilt: j * .1 }); h.visible = pull < .5; u.visible = pull >= .5;
+      const face = { ...mood.scared, mouth: .55, lookX: .9, lookY: -.6 }; eyes(h, t < now ? { smile: .4, mouth: .15, brow: .4, lookX: .9, lookY: -.5 } : face, t + 1, { lid: .04, pupil: .8 }); eyes(u, face, t + 1, { lid: .04, pupil: .55 });
+      jg.visible = pull > .02 && pull < .98; jg.position.set(lerp(-.14, .3, pull), 1.12 + Math.sin(Math.PI * pull) * .4, lerp(.05, .6, pull)); jg.rotation.z = -pull * 1.3; jg.scale.setScalar(1 - .25 * pull);
+      m.wear(pull >= .98 ? 'jacket' : 'sock'); m.hop(t, .6, 9); m.arm(0, .6, 2.0 + Math.sin(t * 12) * .3).arm(1, .9, lerp(.7, 1.8, seg(t, now, now + .2))); eyes(m, { smile: .9, mouth: mouth(a, .2), brow: -.2, tilt: -.6, lookX: -.7 }, t + 2, { lid: .2, pupil: 1 });
+      gang.forEach((q, i) => { const k = seg(t, .1 + i * .18, .5 + i * .18); q.visible = k > .01; q.position.y = TY + (1 - k) * .7; q.hop(t + i * .3, .8, 9); q.arm(0, .6, 1.8 + Math.sin(t * 11 + i) * .5).arm(1, .6, 1.8 - Math.sin(t * 11 + i) * .5); eyes(q, { smile: .9, mouth: .3, brow: -.2, tilt: -.6, lookX: -q.position.x, lookY: .6 }, t + i + 3, { lid: .2 }); });
+      shot(cam, t, [V(.08, 1.85, 4.6), V(0, 1.2, .1)], [V(0, 1.68, 3.95), V(.02, 1.2, .1)], t / dur, { hand: .02, roll: j * .04 });
+      return { ...LOOK, focus: cam.position.z - .4, blur: .08 }; } };
   },
-  // 11. Is your tree decorated already?
+  // 11. That is MY jacket! (the first frame, the other way round)
+  mine() {
+    const w = kitchen(), { s, cam } = w, h = person(s, BARE, -.27, -.2, .15), m = mando(s, .2, TY, .62, .66, -.12), sh = E.shout(9, .5, '#ffe27a'); m.wear('jacket'); h.position.y = .2;
+    sh.position.set(-.27, 1.85, -.55); s.add(sh);
+    return { scene: s, cam, draw(t, dur, line) { w.tick(t + 20); const a = line.talk(t), j = bang(t, .02, 20);
+      sh.tick(t, .3 + a * .6); m.hop(t, .18, 5); m.arm(0, 1.25, -.75).arm(1, 1.1, -.75); eyes(m, { smile: .9, mouth: .08, brow: .4, lookX: -.3, lookY: .5 }, t + 1.2, { lid: .4, pupil: 1 });
+      h.setPose({ ...pose.idle(t), lean: .06, hx: .14, hy: .08, tilt: Math.sin(t * 27) * .02 * a, aR: 1.0, zR: .7, eR: 1.3, aL: 1.0, zL: .7, eL: 1.3 }); eyes(h, { smile: -.8, mouth: mouth(a, .25), brow: .3, tilt: -.6, lookY: -1, lookX: .4, tear: .4, open: 1.1 }, t + 2, { lid: .03, pupil: .7 });
+      shot(cam, t, [V(.04, 1.75, 3.9), V(-.02, 1.38, 0)], [V(.06, 1.68, 3.55), V(0, 1.34, .1)], t / dur, { hand: .03, roll: j * .06 });
+      return { ...LOOK, focus: cam.position.z - .4, blur: .08 }; } };
+  },
+  // 12. And how many mandarins have you offended?
   ask() {
-    const w = room(), { s, cam } = w, h = tree(s, -.08, 0, .06), c = cat(s, -.08, 1.66, .02, .4), pr = pear(s, .47, .55, .45, .34, -.3), stool = new THREE.Group(); E.cyl(.17, .17, .05, 14, '#8a4f30', .47, .52, .45, stool); E.cyl(.03, .045, .52, 7, '#6a3a26', .47, .26, .45, stool); s.add(stool);
-    const fw = [firework(s, .75, 2.2, -1.74, '#ffd23f', 0, 13), firework(s, 1.05, 1.9, -1.74, '#5dffd8', .5, 14)];
-    return { scene: s, cam, draw(t, dur, line) { w.tick(t + 20); h.tick(t + 20); fw.forEach(f => f.tick(t + .4)); const a = line.talk(t), wink = t > dur - .85 && t < dur - .45, pop = bang(t, .3, 20);
-      h.spread(t, 1.2, { hz: Math.sin(t * 3) * .05 }); h.nb.scale.setScalar(1 + .4 * Math.max(0, pop)); eyes(h, { smile: .8, mouth: mouth(a, .08), brow: .5, tilt: .3, blush: .8 }, t + 2, { lid: wink ? [.97, .1] : .12, pupil: 1.1 });
-      c.wag(t); c.setFace({ smile: .9, mouth: .1, brow: .3 }, t + 1); c.arms[0].rotation.set(0, 0, -.15); c.arms[1].rotation.set(0, 0, 1.9 + Math.sin(t * 8) * .35);
-      pr.hop(t, .2, 5); eyes(pr, { smile: .95, mouth: .3, brow: .3, blush: .5, lookX: -.5, lookY: .5 }, t + 1.7, { lid: .06 });
-      shot(cam, t, [V(.1, 1.7, 5.0), V(0, 1.42, 0)], [V(-.02, 1.65, 4.45), V(0, 1.4, 0)], t / dur, { hand: .008 });
-      return { ...LOOK, focus: cam.position.z - .3, blur: .08, capY: .79, ad: seg(t, dur * .3, dur * .3 + .35), adText: { y: .13 } }; } };
+    const w = kitchen({ tz: .4 }), { s, cam } = w, h = person(s, BARE, -.32, -.2, .2), m = mando(s, .26, TY, .55, .66, -.15); m.wear('jacket');
+    const fw = [firework(s, .75, 2.2, -1.68, '#ffd23f', 0, 3), firework(s, .95, 1.85, -1.68, '#ff6fa8', .5, 4)], conf = E.leaves(40, [2.4, 2.4, 1.0], ['#ff5d73', '#ffd23f', '#4fd8ff'], 19); conf.position.set(0, .4, .4); s.add(conf);
+    return { scene: s, cam, draw(t, dur, line) { w.tick(t + 22); fw.forEach(f => f.tick(t)); conf.tick(t); const a = line.talk(t), q = line.word('обид') || dur * .5;
+      h.setPose({ ...pose.shiver(t), hy: .2, hx: .08 }); eyes(h, { smile: .25, mouth: .1, brow: .6, tilt: .8, lookX: t > q ? 0 : .8, lookY: t > q ? 0 : -.4, blush: .8 }, t + 1, { lid: .18 });
+      m.hop(t, .25, 6); const wv = seg(t, q + .2, q + .5); m.arm(0, .2, .8).arm(1, .3, .8 + wv * (1.4 + Math.sin(t * 9) * .35)); eyes(m, { smile: 1, mouth: mouth(a, .05), brow: .3, lookX: 0 }, t + 2, { lid: .12, pupil: 1.2 });
+      shot(cam, t, [V(.1, 1.7, 4.3), V(0, 1.2, .1)], [V(0, 1.6, 3.75), V(0, 1.2, .2)], t / dur, { hand: .01 });
+      return { ...LOOK, focus: cam.position.z - .4, blur: .08, ad: seg(t, 2.0, 2.4) }; } };
   },
 };

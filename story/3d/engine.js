@@ -558,3 +558,27 @@ export class CalendarPad extends THREE.Group {
   hop(t, k = 1, f = 8) { const s = Math.abs(Math.sin(t * f)); this.body.position.y = s * .07 * k; this.body.scale.set(1 + (.5 - s) * .07 * k, 1 - (.5 - s) * .08 * k, 1); this.body.rotation.z = Math.sin(t * f * .5) * .07 * k; return this; }
 }
 CalendarPad.prototype.setFace = Person.prototype.setFace;
+
+// ---------- episode 38: a mandarin without its jacket. About .8 wide at size 1, feet y=0; wear('sock'|'jacket'|null) dresses it ----------
+export class Mandarin extends THREE.Group {
+  constructor({ flesh = '#ffa52e', seed = 101, size = 1 } = {}) {
+    super(); this.o = { seed, skin: flesh }; this.scale.setScalar(size); const b = this.body = new THREE.Group(); this.add(b);
+    const m = mat(flesh, { roughness: .45, emissive: '#c85a00', emissiveIntensity: .16 }), pith = mat('#ffe2b0', { roughness: .8, emissive: '#c89050', emissiveIntensity: .2 });
+    const hd = this.head = new THREE.Group(); hd.position.y = HY + .14; b.add(hd);
+    const g = new THREE.IcosahedronGeometry(1, 3); g.scale(HX, HY, HZ); mesh(g, m, 0, 0, 0, hd);
+    for (let i = 0; i < 9; i++) { const a = .62 * Math.PI + i / 8 * .76 * Math.PI, t = mesh(new THREE.TorusGeometry(1, .02, 4, 24, Math.PI), pith, 0, 0, 0, hd); t.rotation.set(0, a, -Math.PI / 2, 'YXZ'); t.scale.set(HY * 1.005, HX * 1.005, .4); }
+    for (const [x, a] of [[-.14, .5], [.12, -.6], [.02, .1]]) { const s = cyl(.005, .005, .15, 4, pith, x, HY * .9, .1 - Math.abs(x) * .3, hd); s.rotation.set(.75, 0, a); }
+    ico(.05, 0, '#e8d88a', 0, HY + .005, 0, hd).scale.y = .45; const lf = this.leaf = new THREE.Group(); lf.position.set(.02, HY + .03, 0); hd.add(lf); const l = ico(.085, 0, '#4fbf4a', .09, .02, 0, lf); l.scale.set(1.35, .22, .7); l.rotation.z = .3;
+    const fc = new THREE.Group(); hd.add(fc); faceOn(this, fc, flesh, '#8a3a10');
+    const limb = (par, x, y, L, r) => { const a = new THREE.Group(); a.position.set(x, y, 0); par.add(a); cyl(r, r * .85, L, 6, m, 0, -L / 2, 0, a); ico(r * 1.7, 1, pith, 0, -L - r, 0, a); return a; };
+    this.arms = [-1, 1].map(s => limb(b, s * HX * .93, HY + .08, .24, .03)); this.legs = [-1, 1].map(s => limb(b, s * .13, .19, .13, .038));
+    const sock = this.sock = new THREE.Group(); hd.add(sock); const cols = ['#e8403c', '#f4f0e8', '#e8403c', '#f4f0e8', '#3fae6a']; cols.forEach((c, i) => { const y0 = -.17 - i * .052, q = Math.sqrt(Math.max(.05, 1 - (y0 / HY) ** 2)), q1 = Math.sqrt(Math.max(.05, 1 - ((y0 - .052) / HY) ** 2)); const r = mesh(new THREE.CylinderGeometry(HX * q * 1.06, HX * q1 * 1.06, .054, 16, 1, true), mat(c, { side: THREE.DoubleSide }), 0, y0 - .026, 0, sock); r.scale.z = HZ / HX; }); const toe = ico(.11, 1, '#3fae6a', .3, -.34, .06, sock); toe.scale.set(1.5, .8, 1);
+    const jk = this.jacket = new THREE.Group(); hd.add(jk); jk.position.y = -.055; jk.scale.y = .9; const blue = mat('#2f6fe0', { side: THREE.DoubleSide, emissive: '#1a3a90', emissiveIntensity: .2 }); const back = mesh(new THREE.CylinderGeometry(HX * 1.1, HX * 1.25, .34, 18, 1, true), blue, 0, -.3, 0, jk); back.scale.z = HZ / HX * 1.04; for (const [y, r] of [[-.15, 1.08], [-.29, 1.18], [-.44, 1.24]]) { const t = mesh(new THREE.TorusGeometry(HX * r, .035, 6, 24), blue, 0, y, 0, jk); t.rotation.x = Math.PI / 2; t.scale.y = HZ / HX * 1.05; } box(.022, .3, .02, '#ffd23f', 0, -.31, HZ * 1.19, jk);
+    this.traverse(o => { o.castShadow = false; }); this.wear(null); this.arm(0).arm(1);
+  }
+  wear(k) { this.sock.visible = k === 'sock'; this.jacket.visible = k === 'jacket'; return this; }
+  arm(i, fwd = 0, out = .7) { this.arms[i].rotation.set(-fwd, 0, (i ? 1 : -1) * out); return this; }
+  hop(t, k = 1, f = 8) { const s = Math.abs(Math.sin(t * f)); this.body.position.y = s * .1 * k; this.body.scale.set(1 + (.5 - s) * .1 * k, 1 - (.5 - s) * .12 * k, 1); this.body.rotation.z = Math.sin(t * f * .5) * .08 * k; this.leaf.rotation.z = Math.sin(t * f - .5) * .35 * k; return this; }
+  shiver(t, k = 1) { this.body.position.x = Math.sin(t * 47) * .014 * k; this.body.rotation.z = Math.sin(t * 39) * .035 * k; return this; }
+}
+Mandarin.prototype.setFace = Person.prototype.setFace;
