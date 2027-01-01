@@ -1043,6 +1043,7 @@ class App(tk.Tk):
         self.timers_lbl = tk.Label(pt, text=self.timers_text(), bg=PANEL, fg=TXT, font=(FAM, 9), anchor="w",
                                    justify="left")
         self.timers_lbl.pack(fill="x", padx=px(14), pady=(0, 8))
+        hud_button(pt, cap(self.tr("timer_cancel_all")), self.cancel_timers).pack(anchor="w", padx=px(14), pady=(0, 8))
 
         pb = panel(f, self.tr("build_title"))
         pb.pack(fill="x", pady=(0, 8))
@@ -1097,28 +1098,27 @@ class App(tk.Tk):
             minutes = float(self.v_timer_min.get().replace(",", "."))
         except ValueError:
             minutes = 0
-        if not (0 < minutes <= 1440) or not math.isfinite(minutes):
+        if not (0.1 <= minutes <= 1440) or not math.isfinite(minutes):
             messagebox.showwarning(self.app_name, self.tr("timer_bad"), parent=self)
             return
         text = self.v_timer_text.get().strip() or self.tr("timer_default")
-        t = threading.Timer(minutes * 60, lambda: self.events.put(("timer", text)))
-        t.daemon = True
-        t.start()
-        if "tool_timers" not in self.__dict__:
-            self.tool_timers = []
-        self.tool_timers.append({"text": text, "end": time.time() + minutes * 60})
+        try:
+            self.assistant.tools.timers.add(minutes * 60, text)
+        except ValueError:      # меньше 0,1 минуты отсекли выше, значит достигнут предел числа таймеров
+            messagebox.showwarning(self.app_name, self.tr("timer_limit"), parent=self)
+            return
         self.v_timer_text.set("")
         self.timers_lbl.config(text=self.timers_text())
 
+    def cancel_timers(self):
+        self.assistant.tools.timers.cancel_all()
+        self.timers_lbl.config(text=self.timers_text())
+
     def timers_text(self):
-        self.tool_timers = [x for x in self.__dict__.get("tool_timers", []) if x["end"] > time.time()]
-        if not self.tool_timers:
+        rows = self.assistant.tools.timers.active()
+        if not rows:
             return self.tr("timer_none")
-        lines = []
-        for x in self.tool_timers:
-            left = max(0, int((x["end"] - time.time()) / 60 + 0.999))
-            lines.append(f"• {x['text']}  —  {left} {self.tr('timer_min_unit')}")
-        return "\n".join(lines)
+        return "\n".join(f"• {text}  —  {int(left / 60 + 0.999)} {self.tr('timer_min_unit')}" for _, text, left in rows)
 
     def rates_text(self):
         r = self.__dict__.get("rates", None)
@@ -1985,8 +1985,7 @@ class App(tk.Tk):
             self.set_bar("cpu", sysinfo.cpu())
             self.set_bar("ram", sysinfo.ram())
             self.refresh_cores()
-            if self.__dict__.get("tool_timers"):
-                self.timers_lbl.config(text=self.timers_text())      # обратный отсчёт таймеров
+            self.timers_lbl.config(text=self.timers_text())          # отсчёт; таймеры могут появиться и голосом
             self.loops["stats"] = self.after(2000, self.update_stats)
         except tk.TclError:
             pass
@@ -2071,7 +2070,9 @@ class App(tk.Tk):
                 winsound.MessageBeep(winsound.MB_ICONASTERISK)
             except Exception:
                 pass
-            self.popup(self.tr("timer_done").format(text=payload))
+            done = self.tr("timer_done").format(text=payload)
+            self.assistant.announce(done)                           # и в чат, и голосом
+            self.popup(done)
             self.timers_lbl.config(text=self.timers_text())
         elif kind == "rates":
             self.rates = payload

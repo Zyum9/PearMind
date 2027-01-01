@@ -8,6 +8,7 @@ from .automation import Automator
 from .brain import Brain
 from .config import address_for, app_name, wake_list
 from .router import Router
+from .timers import Timers
 from .tools import Toolbox
 from .voice import MicListener, Speaker, beep, looks_like_noise, record_utterance, wav_seconds
 
@@ -121,6 +122,7 @@ class Assistant:
         self.router = Router(cfg)
         self.speaker = Speaker(cfg, notify=lambda m: emit(("tool", "· " + m)))
         self.tools = Toolbox(cfg, confirm)
+        self.tools.timers = Timers(lambda text: emit(("timer", text)))
         self.brain = Brain(cfg, self.router, self.tools, self.speaker.say, emit)
         self.automator = Automator(cfg, self.router, self.tools, emit)
         self.auto_running = False
@@ -128,6 +130,8 @@ class Assistant:
         self.listener = None          # MicListener, когда включено «слушать всегда»
         self.open_until = 0.0         # до этого времени слово активации не нужно (диалог продолжается)
         self._rec_lock = threading.Lock()
+        self._recording = False       # идёт запись по кнопке «Говорить»
+        self._held = []               # напоминания, отложенные на время записи
 
     def _lang(self):
         return self.cfg.data.get("ui_lang", "ru")
@@ -271,6 +275,15 @@ class Assistant:
             return ""
         return text
 
+    def announce(self, text):
+        """Напоминание таймера. Во время записи по кнопке «Говорить» не озвучивается: иначе микрофон
+        принял бы его за реплику пользователя. Прозвучит сразу после записи."""
+        self.emit(("assistant", text))
+        if self._recording:
+            self._held.append(text)
+        else:
+            self.speaker.say(text)
+
     # ----- кнопка «Говорить» -----
     def listen_once(self):
         threading.Thread(target=self._listen_once, daemon=True).start()
@@ -289,7 +302,13 @@ class Assistant:
             self.speaker.stop()
             self.emit(("status", "listening"))
             thr, end = self._mic_cfg()
-            wav = record_utterance(wait_timeout=8, min_thr=thr, end_silence=end)
+            self._recording = True
+            try:
+                wav = record_utterance(wait_timeout=8, min_thr=thr, end_silence=end)
+            finally:
+                self._recording = False
+                while self._held:
+                    self.speaker.say(self._held.pop(0))
             if not wav:
                 self.emit(("status", "ready"))
                 return

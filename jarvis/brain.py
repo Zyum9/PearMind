@@ -20,6 +20,9 @@ ACTIONS_DOC = """Actions you can use (all optional):
  {"type":"press_key","keys":"ctrl+l"}                   press a key combination, e.g. ctrl+l, alt+tab, win+d, enter, f5
  {"type":"set_volume","percent":50}                     system volume 0-100
  {"type":"media","action":"play-pause"}                 play-pause | next | previous
+ {"type":"set_timer","minutes":5,"text":"tea"}          timer or reminder (6 seconds to 24 hours; "seconds" also works); never use shell commands for this
+ {"type":"list_timers"}                                 active timers with time left
+ {"type":"cancel_timer","id":1}                         cancel one timer (or "text":"tea", or "all":true)
 {SCREEN}"""
 
 SCREEN_DOC = ' {"type":"screenshot"}                                 look at the screen; the image arrives in the NEXT turn (use only when the user asks about the screen)'
