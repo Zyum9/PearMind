@@ -132,6 +132,7 @@ class Toolbox:
         self.confirm = confirm   # confirm(text) -> bool (блокирующий диалог)
         self.auto_mode = False   # включает Automator: снимки с сеткой, вопросы только про удаление
         self.shot = None         # геометрия последнего снимка для пересчёта координат
+        self.timers = None       # timers.Timers, подключает Assistant
 
     def _ru(self):
         return self.cfg.data.get("ui_lang", "ru") == "ru"
@@ -347,6 +348,50 @@ class Toolbox:
         if self.confirm(q):
             return "разрешено"
         return "ЗАПРЕЩЕНО: ничего не удаляй, пропусти этот шаг или остановись"
+
+    # ----- таймеры -----
+
+    def _timer_list(self):
+        rows = self.timers.active() if self.timers else []
+        return "; ".join(f"id {i}: «{text}», осталось {int(left // 60)} мин {int(left % 60)} с"
+                         for i, text, left in rows) or "активных таймеров нет"
+
+    def t_set_timer(self, a):
+        if not self.timers:
+            return "таймеры недоступны"
+        try:
+            seconds = float(a.get("minutes") or 0) * 60 + float(a.get("seconds") or 0)
+        except (TypeError, ValueError):
+            return "укажи время числом: minutes и/или seconds"
+        text = str(a.get("text") or "").strip() or self._t("Время вышло", "Time is up", "Tempo scaduto")
+        try:
+            tid = self.timers.add(seconds, text)
+        except ValueError as e:
+            if str(e) == "limit":
+                return "слишком много таймеров, сначала отмени лишние: " + self._timer_list()
+            return "время должно быть от 6 секунд до 24 часов"
+        return f"таймер поставлен (id {tid}). Все таймеры: {self._timer_list()}"
+
+    def t_list_timers(self, a):
+        return self._timer_list()
+
+    def t_cancel_timer(self, a):
+        rows = self.timers.active() if self.timers else []
+        if not rows:
+            return "активных таймеров нет"
+        if a.get("all") is True:
+            return f"отменено таймеров: {self.timers.cancel_all()}"
+        text = str(a.get("text") or "").strip().lower()
+        if a.get("id") is not None:
+            found = [r for r in rows if str(r[0]) == str(a["id"]).strip()]
+        elif text:
+            found = [r for r in rows if text in r[1].lower()]
+        else:
+            found = rows
+        if len(found) != 1:             # не угадываем, какой из таймеров отменить
+            return "не ясно, какой таймер отменить. Сейчас: " + self._timer_list()
+        self.timers.cancel(found[0][0])
+        return f"таймер «{found[0][1]}» отменён"
 
     def t_set_volume(self, a):
         p = max(0, min(100, int(a.get("percent", 50))))

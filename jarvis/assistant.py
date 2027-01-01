@@ -8,6 +8,7 @@ from .automation import Automator
 from .brain import Brain
 from .config import address_for, app_name, wake_list
 from .router import Router
+from .timers import Timers
 from .tools import Toolbox
 from .voice import MicListener, Speaker, beep, looks_like_noise, record_utterance, wav_seconds
 
@@ -121,6 +122,7 @@ class Assistant:
         self.router = Router(cfg)
         self.speaker = Speaker(cfg, notify=lambda m: emit(("tool", "· " + m)))
         self.tools = Toolbox(cfg, confirm)
+        self.tools.timers = Timers(lambda text: emit(("timer", text)))
         self.brain = Brain(cfg, self.router, self.tools, self.speaker.say, emit)
         self.automator = Automator(cfg, self.router, self.tools, emit)
         self.auto_running = False

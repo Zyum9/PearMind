@@ -340,6 +340,7 @@ T["ru"].update({"tools": "ИНСТРУМЕНТЫ", "layout_title": "Распол
     "timers_title": "Таймеры", "timer_what": "Что напомнить:", "timer_min": "минут:", "timer_start": "Запустить",
     "timer_default": "Время вышло", "timer_done": "Таймер: {text}", "timer_none": "Активных таймеров нет",
     "timer_bad": "Укажите от 0,1 до 1440 минут.", "timer_min_unit": "мин",
+    "timer_cancel_all": "Отменить все", "timer_limit": "Слишком много таймеров: отмените лишние.",
     "rates_title": "Курсы валют", "rates_refresh": "Обновить", "rates_none": "Нажмите «Обновить» (нужен интернет)",
     "rates_as_of": "обновлено", "rates_err": "Курсы не загрузились: {err}"})
 T["en"].update({"tools": "TOOLS", "layout_title": "Main screen layout",
@@ -349,6 +350,7 @@ T["en"].update({"tools": "TOOLS", "layout_title": "Main screen layout",
     "timers_title": "Timers", "timer_what": "Remind me about:", "timer_min": "minutes:", "timer_start": "Start",
     "timer_default": "Time is up", "timer_done": "Timer: {text}", "timer_none": "No active timers",
     "timer_bad": "Enter from 0.1 to 1440 minutes.", "timer_min_unit": "min",
+    "timer_cancel_all": "Cancel all", "timer_limit": "Too many timers: cancel some first.",
     "rates_title": "Exchange rates", "rates_refresh": "Refresh", "rates_none": "Press “Refresh” (needs internet)",
     "rates_as_of": "updated", "rates_err": "Rates did not load: {err}"})
 T["it"].update({"tools": "STRUMENTI", "layout_title": "Disposizione della schermata principale",
@@ -358,6 +360,7 @@ T["it"].update({"tools": "STRUMENTI", "layout_title": "Disposizione della scherm
     "timers_title": "Timer", "timer_what": "Ricordami di:", "timer_min": "minuti:", "timer_start": "Avvia",
     "timer_default": "Tempo scaduto", "timer_done": "Timer: {text}", "timer_none": "Nessun timer attivo",
     "timer_bad": "Inserisci da 0,1 a 1440 minuti.", "timer_min_unit": "min",
+    "timer_cancel_all": "Annulla tutti", "timer_limit": "Troppi timer: annullane qualcuno.",
     "rates_title": "Cambi valutari", "rates_refresh": "Aggiorna", "rates_none": "Premi «Aggiorna» (serve Internet)",
     "rates_as_of": "aggiornato", "rates_err": "Cambi non caricati: {err}"})
 
