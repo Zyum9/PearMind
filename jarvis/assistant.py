@@ -130,6 +130,8 @@ class Assistant:
         self.listener = None          # MicListener, когда включено «слушать всегда»
         self.open_until = 0.0         # до этого времени слово активации не нужно (диалог продолжается)
         self._rec_lock = threading.Lock()
+        self._recording = False       # идёт запись по кнопке «Говорить»
+        self._held = []               # напоминания, отложенные на время записи
 
     def _lang(self):
         return self.cfg.data.get("ui_lang", "ru")
@@ -273,6 +275,15 @@ class Assistant:
             return ""
         return text
 
+    def announce(self, text):
+        """Напоминание таймера. Во время записи по кнопке «Говорить» не озвучивается: иначе микрофон
+        принял бы его за реплику пользователя. Прозвучит сразу после записи."""
+        self.emit(("assistant", text))
+        if self._recording:
+            self._held.append(text)
+        else:
+            self.speaker.say(text)
+
     # ----- кнопка «Говорить» -----
     def listen_once(self):
         threading.Thread(target=self._listen_once, daemon=True).start()
@@ -291,7 +302,13 @@ class Assistant:
             self.speaker.stop()
             self.emit(("status", "listening"))
             thr, end = self._mic_cfg()
-            wav = record_utterance(wait_timeout=8, min_thr=thr, end_silence=end)
+            self._recording = True
+            try:
+                wav = record_utterance(wait_timeout=8, min_thr=thr, end_silence=end)
+            finally:
+                self._recording = False
+                while self._held:
+                    self.speaker.say(self._held.pop(0))
             if not wav:
                 self.emit(("status", "ready"))
                 return

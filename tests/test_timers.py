@@ -97,4 +97,25 @@ TM.MIN_SECONDS = 0.01
 asst = Assistant(Config(), lambda ev: (events.append(ev), ev[0] == "timer" and got.set()), lambda q: False)
 asst.tools.timers.add(0.05, "готово")
 assert got.wait(3) and ("timer", "готово") in events and asst.tools.timers.active() == []
+# напоминание во время записи по кнопке «Говорить» не должно попасть в микрофон
+import jarvis.assistant as AS
+said = []
+asst.speaker.say, asst.speaker.stop = said.append, lambda: None
+def fake_record(**kw):
+    asst.announce("Таймер: чай")
+    assert said == []                       # пока идёт запись — молчим
+    return None
+AS.record_utterance = fake_record
+asst._listen_once()
+assert said == ["Таймер: чай"] and ("assistant", "Таймер: чай") in events
+asst.announce("ещё"); assert said[-1] == "ещё"
+
+# сквозной путь: ответ модели с действием -> Brain -> Toolbox -> таймер
+asst.brain.speak = lambda t: None
+replies = ['{"say": "ставлю", "actions": [{"type": "set_timer", "minutes": 5, "text": "чай"}]}',
+           '{"say": "готово", "actions": []}']
+asst.router.chat = lambda msgs, image=None: ({"provider": "groq", "key": "test"}, replies.pop(0))
+asst.brain.handle("поставь таймер на 5 минут, чай")
+assert [r[1] for r in asst.tools.timers.active()] == ["чай"]
+asst.tools.timers.cancel_all()
 print("TIMERS OK")

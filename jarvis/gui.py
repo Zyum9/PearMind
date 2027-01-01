@@ -2071,7 +2071,7 @@ class App(tk.Tk):
             except Exception:
                 pass
             done = self.tr("timer_done").format(text=payload)
-            self.assistant._say(done)                               # и в чат, и голосом
+            self.assistant.announce(done)                           # и в чат, и голосом
             self.popup(done)
             self.timers_lbl.config(text=self.timers_text())
         elif kind == "rates":
