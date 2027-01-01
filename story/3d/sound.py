@@ -167,6 +167,9 @@ def sfx(name, d):
         u = np.arange(int(SR * .9)) / SR; x = filt(noise(.9), [700, 5200], 'band')[:len(u)] * (np.exp(-u * 7) + .4 * np.exp(-((u - .25) / .08) ** 2)) * np.minimum(1, u / .012) * .16
         for k in (.18, .3, .46, .6): v = np.arange(int(SR * .06)) / SR; i = int(k * SR); x[i:i + len(v)] += np.sin(2 * np.pi * (500 * v + 5000 * v * v)) * np.sin(np.pi * v / .06) * .07
         return x
+    if name == 'sneeze':    # a short breath in, then a wet burst
+        x = np.zeros(int(SR * .75)); a = np.arange(int(SR * .22)) / SR; x[:len(a)] += filt(noise(.22), [500, 1600], 'band')[:len(a)] * (a / .22) ** 2 * .1; u = np.arange(int(SR * .45)) / SR; i = int(SR * .24); x[i:i + len(u)] += filt(noise(.45), [900, 6500], 'band')[:len(u)] * np.exp(-u * 11) * np.minimum(1, u / .004) * .42 + np.sin(2 * np.pi * np.cumsum(520 - 520 * u) / SR) * np.exp(-u * 14) * .09
+        return x
     if name == 'knock':
         x = np.zeros(int(SR * 1.0))
         for k in (.02, .24, .46): v = np.arange(int(SR * .16)) / SR; i = int(k * SR); x[i:i + len(v)] += (np.sin(2 * np.pi * 150 * v) + .5 * np.sin(2 * np.pi * 410 * v)) * np.exp(-v * 38) * .42
