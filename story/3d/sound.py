@@ -9,7 +9,7 @@ sys.path.insert(0, 'voice'); from key import key
 # ---------- who speaks: a line may start with [tag]; the same narrator plays every part ----------
 # pace = target syllables per second; pitch < 1 lower and bigger, > 1 higher and smaller; trem = bleating; whisper = no vocal cords
 CAST = {'': dict(pace=5.7), 'yell': dict(pace=5.7, gain=1.12, ref='ref_hot'), 'sleepy': dict(pace=3.4, gap=.5, ref='ref_slow'), 'whisper': dict(pace=4.8, whisper=1),
-        'chair': dict(pace=5.6, pitch=.82, gain=1.1, ref='ref_hot'), 'sheep': dict(pace=5.7, pitch=1.2, trem=8.5, gain=1.08, ref='ref_hot'), 'pear': dict(pace=5.2, pitch=1.32), 'low': dict(pace=5.3, pitch=.78), 'gramps': dict(pace=5.6, pitch=.86, gain=1.08, ref='ref_hot'), 'high': dict(pace=5.8, pitch=1.3)}
+        'chair': dict(pace=5.6, pitch=.82, gain=1.1, ref='ref_hot'), 'sheep': dict(pace=5.7, pitch=1.2, trem=8.5, gain=1.08, ref='ref_hot'), 'pear': dict(pace=5.2, pitch=1.32), 'low': dict(pace=5.3, pitch=.78), 'gramps': dict(pace=5.6, pitch=.86, gain=1.08, ref='ref_hot'), 'mom': dict(pace=5.6, pitch=1.14, gain=1.06, ref='ref_hot'), 'high': dict(pace=5.8, pitch=1.3)}
 SAY = {'PearMind': 'Пирмайнд', 'PearStudio': 'Пир Студио'}      # written in captions -> read aloud
 def parse(line):
     m = re.match(r'\[(\w+)\]\s*', line); tag = m[1] if m else ''

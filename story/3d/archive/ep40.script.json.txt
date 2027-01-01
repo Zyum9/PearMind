@@ -1,0 +1,16 @@
+{
+ "number": 40,
+ "title": "Лужа из-под курантов",
+ "scenes": [
+  {"id": "boom", "music": "chase", "lines": ["Ты *описался*. А лужа *встала*!"], "tail": 0.15, "sfx": [[0, "splash"], [0, "hit"]]},
+  {"id": "hello", "music": "chase", "lines": ["[high] С Новым *годом*! Я от *сыночка*!"], "tail": 0.15, "sfx": [[0, "boing"]]},
+  {"id": "hush", "music": "groove", "lines": ["[yell] Тихо ты, *блядь*! *Быстро* под стол!"], "tail": 0.15, "sfx": [[0.6, "squeak"]]},
+  {"id": "call", "music": "groove", "lines": ["[yell] *PearMind*, врубай *музыку*!"], "tail": 0.15, "sfx": [[0, "whoosh"]]},
+  {"id": "promo", "music": "bright", "lines": ["[pear] *Врубаю*! Теперь лужу никто не *услышит*!"], "tail": 0.25, "sfx": [[0, "logo"]]},
+  {"id": "dance", "music": "groove", "lines": ["*Охуеть*! Мама с ней *пляшет*?!"], "tail": 0.2, "sfx": [[0, "sweep"]]},
+  {"id": "bride", "music": "warm", "lines": ["[mom] *Невестка*! Наконец-то, *сука*, дождалась!"], "tail": 0.2, "sfx": [[0, "chime"]]},
+  {"id": "dad", "music": "warm", "lines": ["[gramps] Не *ссы*, сын. Моя со мной от самой *свадьбы*!"], "tail": 0.2, "sfx": [[0, "knock"]]},
+  {"id": "old", "music": "chase", "lines": ["[low] *Здорово*, молодёжь! С Новым, *пиздец*, годом!"], "tail": 0.2, "sfx": [[0, "splash"], [0.1, "boing"]]},
+  {"id": "ask", "music": "groove", "lines": ["А что ты прятал от *родителей*?"], "tail": 1.2, "sfx": [[1.9, "logo"]]}
+ ]
+}

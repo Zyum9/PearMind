@@ -582,3 +582,29 @@ export class Mandarin extends THREE.Group {
   shiver(t, k = 1) { this.body.position.x = Math.sin(t * 47) * .014 * k; this.body.rotation.z = Math.sin(t * 39) * .035 * k; return this; }
 }
 Mandarin.prototype.setFace = Person.prototype.setFace;
+
+// ---------- episode 40: a living puddle. Feet y=0, about 1 high at size 1; rise(k) 0 flat on the floor .. 1 standing ----------
+export class Puddle extends THREE.Group {
+  constructor({ col = '#4cc4f0', size = 1, seed = 111, hat = false, dad = false } = {}) {
+    super(); this.o = { seed, skin: col }; this.scale.setScalar(size); const r = rng(seed);
+    const m = mat(col, { roughness: .16, emissive: C(col).multiplyScalar(.55), emissiveIntensity: .3 }), hi = glow('#e8fbff', 1.15);
+    const pool = this.pool = new THREE.Group(); this.add(pool); const disc = (x, z, q) => { const d = cyl(q, q * 1.08, .022, 20, m, x, .014, z, pool); d.castShadow = false; };
+    disc(0, 0, .44); for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283 + r(); disc(Math.cos(a) * (.4 + r() * .12), Math.sin(a) * (.3 + r() * .1), .08 + r() * .08); }
+    const b = this.body = new THREE.Group(); this.add(b);
+    mesh(new THREE.LatheGeometry([[.4, 0], [.33, .1], [.27, .24], [.25, .36]].map(([x, y]) => new THREE.Vector2(x, y)), 20), m, 0, 0, 0, b);
+    const hd = this.head = new THREE.Group(); hd.position.y = .6; b.add(hd); const k = this.core = new THREE.Group(); k.scale.set(1.18, 1.08, 1.05); hd.add(k);
+    const hg = new THREE.IcosahedronGeometry(1, 3); hg.scale(HX, HY, HZ); mesh(hg, m, 0, 0, 0, k);
+    const tip = mesh(new THREE.ConeGeometry(.1, .24, 10), m, .02, HY + .07, -.04, k); tip.rotation.z = -.35; this.tip = tip;
+    for (const [x, y, s] of [[-.22, .17, .045], [-.27, .07, .022]]) { const q = ico(s, 1, hi, x, y, HZ * .78, k); q.scale.set(.7, 1.2, .4); q.castShadow = false; }
+    const fc = new THREE.Group(); k.add(fc); faceOn(this, fc, col, '#0d4a78');
+    this.arms = [-1, 1].map(s => { const a = new THREE.Group(); a.position.set(s * .33, .46, .02); b.add(a); cyl(.05, .065, .24, 8, m, 0, -.12, 0, a); ico(.082, 1, m, 0, -.27, 0, a); return a; });
+    if (hat) { const h = new THREE.Group(); h.position.set(-.14, HY * .94, .02); h.rotation.z = .38; k.add(h); mesh(new THREE.ConeGeometry(.13, .3, 10), '#ff4f7a', 0, .13, 0, h); mesh(new THREE.TorusGeometry(.08, .016, 5, 14), '#ffd23f', 0, .09, 0, h).rotation.x = Math.PI / 2; ico(.05, 1, '#ffd23f', 0, .29, 0, h); }
+    if (dad) { for (const s of [-1, 1]) { const q = mesh(new THREE.ConeGeometry(.045, .2, 7), '#e8e4ee', s * .085, -.1, HZ + .04, k); q.rotation.z = -s * (Math.PI / 2 - .35); q.castShadow = false; } for (const s of [-1, 1]) { const t = mesh(new THREE.TorusGeometry(.092, .012, 5, 14), '#2b2530', s * .13, 0, HZ + .025, k); t.rotation.y = s * .25; t.castShadow = false; } }
+    const v = this.veil = new THREE.Group(); v.position.set(0, HY * .82, -.04); k.add(v); const vm = new THREE.MeshStandardMaterial({ color: '#ffffff', transparent: true, opacity: .6, side: THREE.DoubleSide, roughness: .6, emissive: '#b8c8e8', emissiveIntensity: .35, depthWrite: false });
+    const net = new THREE.Mesh(new THREE.CylinderGeometry(.2, .52, .56, 18, 1, true, Math.PI * .5, Math.PI), vm); net.position.set(0, -.2, -.06); v.add(net); for (let i = 0; i < 9; i++) { const a = -1.15 + i * .29; ico(.035, 1, i % 2 ? '#fff6ea' : '#ff9ac0', Math.sin(a) * .23, .07 - Math.abs(a) * .06, Math.cos(a) * .17, v).castShadow = false; } v.visible = false;
+    this.traverse(o => { o.castShadow = false; }); this.arm(0).arm(1);
+  }
+  arm(i, fwd = 0, out = .75) { this.arms[i].rotation.set(-fwd, 0, (i ? 1 : -1) * out); return this; }
+  rise(k, t = 0, jump = 0) { const u = clamp(k, 0, 1.25), w = Math.sin(t * 7 + this.o.seed) * .035; this.body.visible = u > .03; this.body.scale.set(1 + (1 - Math.min(1, u)) * .35 - w, Math.max(.03, u) * (1 + w), 1); this.body.position.y = jump; this.body.rotation.z = Math.sin(t * 3.4 + this.o.seed) * .05 * u; this.tip.rotation.z = -.35 + Math.sin(t * 6) * .25; this.pool.scale.set(1 + .06 * Math.sin(t * 5), 1, 1 + .06 * Math.cos(t * 4)); return this; }
+}
+Puddle.prototype.setFace = Person.prototype.setFace;
